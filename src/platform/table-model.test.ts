@@ -2,7 +2,7 @@ import type { TableColumnModel } from './table-model';
 
 import { describe, expect, it } from 'bun:test';
 
-import { applyTableState, distinctValues, initialTableState, nextSort } from './table-model';
+import { applyTableState, distinctValues, initialTableState, nextSort, pagerLabel, stepPage } from './table-model';
 
 interface Row {
   id: string
@@ -61,5 +61,32 @@ describe('nextSort', () => {
 describe('distinctValues', () => {
   it('lists sorted distinct values', () => {
     expect(distinctValues(rows, columns[1])).toEqual(['linkedin', 'tiktok', 'youtube']);
+  });
+});
+
+describe('stepPage', () => {
+  const many = Array.from({ length: 1500 }, (_, index) => ({ id: String(index), title: 'x', platform: 'youtube', rate: 0 }));
+
+  it('moves one page from the clamped page after the rows shrink', () => {
+    const stale = initialTableState({ page: 30 });
+    expect(applyTableState(many, columns, stale).page).toBe(29);
+    const shrunk = many.slice(0, 150);
+    const view = applyTableState(shrunk, columns, stale);
+    expect(view.page).toBe(2);
+    expect(stepPage(view, -1)).toBe(1);
+    expect(stepPage(view, 1)).toBe(2);
+  });
+
+  it('never leaves the page range', () => {
+    const view = applyTableState(rows, columns, initialTableState({ pageSize: 2 }));
+    expect(stepPage(view, -1)).toBe(0);
+    expect(stepPage(view, 5)).toBe(1);
+  });
+});
+
+describe('pagerLabel', () => {
+  it('keeps the spaces between the words and numbers', () => {
+    const view = applyTableState(rows, columns, initialTableState({ pageSize: 2 }));
+    expect(pagerLabel(view)).toBe('Page 1 of 2');
   });
 });

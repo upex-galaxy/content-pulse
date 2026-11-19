@@ -89,6 +89,14 @@ export function applyTableState<T>(rows: readonly T[], columns: readonly TableCo
   return { rows: sorted, pageRows: sorted.slice(start, start + state.pageSize), page, pageCount, total: sorted.length };
 }
 
+export function stepPage<T>(view: TableView<T>, delta: number): number {
+  return Math.min(Math.max(0, view.page + delta), view.pageCount - 1);
+}
+
+export function pagerLabel<T>(view: TableView<T>): string {
+  return `Page ${view.page + 1} of ${view.pageCount}`;
+}
+
 export function nextSort(current: TableState['sort'], columnId: string): TableState['sort'] {
   if (!current || current.columnId !== columnId) {
     return { columnId, direction: 'desc' };
