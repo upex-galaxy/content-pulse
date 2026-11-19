@@ -5,7 +5,11 @@
       "name": "alerts",
       "door": "src/features/alerts/index.ts",
       "exports": [
-        "AlertsView"
+        "AlertsView",
+        "alertReadStore",
+        "alertRulesStore",
+        "markAllRead",
+        "setAlertRead"
       ]
     },
     {
