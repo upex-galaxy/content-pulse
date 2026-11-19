@@ -1,3 +1,32 @@
+# Content Pulse
+
+A single-user dashboard that monitors published and scheduled content on YouTube, Instagram, Facebook, TikTok and LinkedIn. Every number comes from a deterministic mock data engine that runs in the browser: there is no database, no login, no server API, and no request leaves `localhost`.
+
+## Run the app
+
+You need [Bun](https://bun.com) installed. Every command runs from the repository root.
+
+| Step | Command | What it does |
+|---|---|---|
+| Install | `bun install` | installs the dependencies from `bun.lock` |
+| Develop | `bun run dev` | starts the dev server on http://localhost:3000 with hot reload |
+| Build | `bun run build` | creates the production build in `.next/` |
+| Start | `bun run start` | serves the production build on http://localhost:3000 (run `build` first) |
+| Clean | `bun run clean` | deletes build output, caches and root log files |
+
+Checks before a commit: `bun run test`, `bun run types:check` and `bun run lint:check`. After a production build, `bun run perf:first-load` (with `bun run start` running) prints the First Load JS of each route, which `next build` no longer reports.
+
+Where the code lives, by layer (GUARD, `.context/ADR/ADR-0023-guard-architecture.md`):
+
+- `src/app/`: the routes, the root layout and the no-flash theme script.
+- `src/features/<name>/`: one folder per page plus `shell` (sidebar, filter bar, theme toggle); each is imported only through its `index.ts`.
+- `src/adapters/mock-data/`: the seeded data engine, its selectors, metric catalog and alert evaluation.
+- `src/platform/`: the shared UI kit (`ui/`, `kit/`), the storage wrapper, settings, the URL filter, CSV export and formatters.
+
+The rest of this file documents the agentic development boilerplate the project was built with.
+
+---
+
 <div align="center">
 
 <pre>
