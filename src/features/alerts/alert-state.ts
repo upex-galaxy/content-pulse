@@ -72,3 +72,12 @@ export function setAlertRead(id: string, read: boolean): void {
 export function markAllRead(ids: readonly string[]): void {
   alertReadStore.save([...new Set([...alertReadStore.load(), ...ids])]);
 }
+
+export function dropRuleReadIds(ruleId: string): void {
+  const prefix = `${ruleId}:`;
+  const current = alertReadStore.load();
+  const next = current.filter(entry => !entry.startsWith(prefix));
+  if (next.length !== current.length) {
+    alertReadStore.save(next);
+  }
+}

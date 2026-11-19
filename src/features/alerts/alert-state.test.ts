@@ -2,7 +2,7 @@ import { createMemoryBackend, invalidateAllStores, setStorageBackendForTests } f
 
 import { beforeEach, describe, expect, it } from 'bun:test';
 
-import { ALERT_READ_STORE_NAME, ALERT_RULES_STORE_NAME, alertReadStore, alertRulesStore, markAllRead, setAlertRead } from './alert-state';
+import { ALERT_READ_STORE_NAME, ALERT_RULES_STORE_NAME, alertReadStore, alertRulesStore, dropRuleReadIds, markAllRead, setAlertRead } from './alert-state';
 
 function seed(name: string, envelope: unknown) {
   const backend = createMemoryBackend();
@@ -98,5 +98,18 @@ describe('alert read store', () => {
   it('is named like the stored key other features read', () => {
     expect(alertReadStore.key).toBe('content-pulse:alert-read');
     expect(alertRulesStore.key).toBe('content-pulse:alert-rules');
+  });
+});
+
+describe('dropRuleReadIds', () => {
+  beforeEach(() => {
+    setStorageBackendForTests(createMemoryBackend());
+    invalidateAllStores();
+  });
+
+  it('removes only the read ids of the given rule', () => {
+    alertReadStore.save(['a:2026-01-01', 'a:2026-01-02', 'b:2026-01-01', 'ab:2026-01-01']);
+    dropRuleReadIds('a');
+    expect(alertReadStore.load()).toEqual(['b:2026-01-01', 'ab:2026-01-01']);
   });
 });

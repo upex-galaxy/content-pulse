@@ -4,42 +4,36 @@ import type { AlertRule } from '@adapters/mock-data';
 
 import type { FeedFilter } from '../feed-model';
 
-import { DEFAULT_ALERT_RULES, evaluateAlerts } from '@adapters/mock-data';
+import { evaluateAlerts } from '@adapters/mock-data';
 import { ConfirmModal } from '@platform/kit/overlays';
 import { PageHeader } from '@platform/kit/page-header';
 import { toast } from '@platform/kit/toast-store';
 import { useSettings } from '@platform/settings';
-import { useStoreValue } from '@platform/storage';
 import { Button } from '@platform/ui/button';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 
-import { alertReadStore, alertRulesStore, markAllRead, setAlertRead } from '../alert-state';
-import { buildFeed, filterFeed, unreadCount } from '../feed-model';
+import { alertRulesStore, dropRuleReadIds, markAllRead, setAlertRead } from '../alert-state';
+import { filterFeed, unreadCount } from '../feed-model';
 import { draftFromRule, newRuleDraft } from '../rule-model';
+import { useAlertFeed } from '../use-alert-feed';
 import { FeedPanel } from './feed-panel';
 import { RuleFormModal } from './rule-form-modal';
 import { RulesPanel } from './rules-panel';
 
 type Editor = { kind: 'new', id: string } | { kind: 'edit', rule: AlertRule };
 
-const SERVER_RULES = DEFAULT_ALERT_RULES as AlertRule[];
-const SERVER_READ: string[] = [];
-
 function describeCount(count: number): string {
   return count === 1 ? '1 alert matches' : `${count} alerts match`;
 }
 
 export function AlertsView() {
-  const rules = useStoreValue(alertRulesStore, SERVER_RULES);
-  const readIds = useStoreValue(alertReadStore, SERVER_READ);
+  const { rules, feed } = useAlertFeed();
   const settings = useSettings();
   const [filter, setFilter] = useState<FeedFilter>({ read: 'all', severity: 'all' });
   const [editor, setEditor] = useState<Editor | null>(null);
   const [pendingDelete, setPendingDelete] = useState<AlertRule | null>(null);
 
-  const alerts = useMemo(() => evaluateAlerts(rules), [rules]);
-  const feed = useMemo(() => buildFeed({ rules, alerts, readIds }), [rules, alerts, readIds]);
   const visible = useMemo(() => filterFeed(feed, filter), [feed, filter]);
   const unread = unreadCount(feed);
 
@@ -48,6 +42,9 @@ export function AlertsView() {
   const saveRule = (rule: AlertRule) => {
     const current = alertRulesStore.load();
     const exists = current.some(entry => entry.id === rule.id);
+    if (exists) {
+      dropRuleReadIds(rule.id);
+    }
     alertRulesStore.save(exists ? current.map(entry => (entry.id === rule.id ? rule : entry)) : [...current, rule]);
     setEditor(null);
     const matches = evaluateAlerts([rule]).length;
@@ -60,6 +57,7 @@ export function AlertsView() {
 
   const deleteRule = () => {
     if (pendingDelete) {
+      dropRuleReadIds(pendingDelete.id);
       alertRulesStore.save(alertRulesStore.load().filter(rule => rule.id !== pendingDelete.id));
       toast('Rule deleted.');
     }
