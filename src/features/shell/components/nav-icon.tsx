@@ -1,6 +1,6 @@
 import type { NavIcon as NavIconName, NavItem } from '../routes';
 
-import { PlatformDot } from '@platform/kit';
+import { PlatformDot } from '@platform/kit/platform-chip';
 import { ArrowLeftRight, Bell, CalendarDays, LayoutDashboard, Settings, Table2, Users } from 'lucide-react';
 
 const ICONS = {

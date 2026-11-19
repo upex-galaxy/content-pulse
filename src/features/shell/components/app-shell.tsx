@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { Toaster } from '@platform/kit';
+import { Toaster } from '@platform/kit/toast';
 
 import { Sidebar } from './sidebar';
 import { StorageNotice } from './storage-notice';

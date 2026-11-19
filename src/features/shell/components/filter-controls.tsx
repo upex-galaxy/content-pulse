@@ -3,11 +3,11 @@
 import type { GlobalFilter, RangeKey } from '@platform/filter';
 import type { PlatformId } from '@platform/platforms';
 
-import { DATASET_WINDOW } from '@adapters/mock-data';
+import { DATASET_WINDOW } from '@adapters/mock-data/constants';
 import { applyFilterToParams, RANGE_LABELS, togglePlatform, toQueryString } from '@platform/filter';
 import { formatDate } from '@platform/format';
 import { useIsClient } from '@platform/hooks/use-is-client';
-import { PlatformDot } from '@platform/kit';
+import { PlatformDot } from '@platform/kit/platform-chip';
 import { PLATFORM_LABELS } from '@platform/platforms';
 import { RANGE_PRESETS, useSettings } from '@platform/settings';
 import { Button } from '@platform/ui/button';

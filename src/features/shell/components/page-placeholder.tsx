@@ -1,7 +1,9 @@
 'use client';
 
 import { formatDate } from '@platform/format';
-import { PageHeader, PlatformChip, useFormatOptions } from '@platform/kit';
+import { PageHeader } from '@platform/kit/page-header';
+import { PlatformChip } from '@platform/kit/platform-chip';
+import { useFormatOptions } from '@platform/kit/use-format';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@platform/ui/card';
 import { Construction } from 'lucide-react';
 
