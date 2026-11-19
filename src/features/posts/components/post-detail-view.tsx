@@ -2,9 +2,12 @@
 
 import type { CurveField, DetailMetric, PostDetail } from '../post-detail-model';
 
+import { useGlobalFilter } from '@features/shell';
+import { csvFileName } from '@platform/csv';
 import { pickFilterParams } from '@platform/filter';
 import { formatDate, formatDelta, formatDuration, formatMetric } from '@platform/format';
 import { ChartPanel, KpiTile, LineChart, MetricPicker, PlatformChip, useFormatOptions } from '@platform/kit';
+import { ExportCsvButton } from '@platform/kit/export-csv-button';
 import { Badge } from '@platform/ui/badge';
 import { buttonVariants } from '@platform/ui/button-variants';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@platform/ui/card';
@@ -13,6 +16,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
+import { POST_COMPARISON_CSV_COLUMNS } from '../post-comparison-csv';
 import { buildPostDetail, CURVE_FIELDS } from '../post-detail-model';
 
 const EMPTY_CELL = '—';
@@ -101,6 +105,7 @@ function CurvePanel({ detail }: { detail: PostDetail }) {
 
 function ComparisonTable({ detail }: { detail: PostDetail }) {
   const format = useFormatOptions();
+  const { range } = useGlobalFilter();
   const handle = detail.account?.handle ?? detail.post.accountId;
   return (
     <Card data-testid="post-comparison">
@@ -109,6 +114,7 @@ function ComparisonTable({ detail }: { detail: PostDetail }) {
           <CardTitle>Against the account median</CardTitle>
           <CardDescription>{`Median of the ${detail.peerCount} published posts of ${handle}`}</CardDescription>
         </div>
+        <ExportCsvButton rows={detail.metrics} columns={POST_COMPARISON_CSV_COLUMNS} fileName={csvFileName({ view: `post-${detail.post.id}`, from: range.from, to: range.to })} />
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <table className="w-full border-collapse text-body-sm">

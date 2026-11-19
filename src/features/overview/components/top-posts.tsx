@@ -2,17 +2,24 @@
 
 import type { TopPost } from '../model';
 
+import { useGlobalFilter } from '@features/shell';
+import { csvFileName } from '@platform/csv';
 import { formatCount, formatDate } from '@platform/format';
 import { EmptyState, PlatformChip, useFormatOptions } from '@platform/kit';
+import { ExportCsvButton } from '@platform/kit/export-csv-button';
 import { Card, CardContent, CardHeader, CardTitle } from '@platform/ui/card';
 import Link from 'next/link';
 
+import { TOP_POSTS_CSV_COLUMNS } from '../top-posts-csv';
+
 export function TopPosts({ posts }: { posts: readonly TopPost[] }) {
   const format = useFormatOptions();
+  const { range } = useGlobalFilter();
   return (
     <Card data-testid="overview-top-posts" className="min-w-0 lg:col-span-8">
       <CardHeader>
         <CardTitle>Top posts</CardTitle>
+        <ExportCsvButton rows={posts} columns={TOP_POSTS_CSV_COLUMNS} fileName={csvFileName({ view: 'overview-top-posts', from: range.from, to: range.to })} />
       </CardHeader>
       <CardContent>
         {posts.length === 0

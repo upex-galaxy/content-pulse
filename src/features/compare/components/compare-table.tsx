@@ -3,14 +3,19 @@
 import type { MetricDefinition } from '@adapters/mock-data';
 
 import type { SeriesColor } from '@platform/kit/series-colors';
+import { useGlobalFilter } from '@features/shell';
 import { cn } from '@platform/cn';
+import { csvFileName } from '@platform/csv';
 import { formatDelta, formatMetric } from '@platform/format';
+import { ExportCsvButton } from '@platform/kit/export-csv-button';
 import { PlatformDot } from '@platform/kit/platform-chip';
 import { SERIES_BG } from '@platform/kit/series-colors';
 import { useFormatOptions } from '@platform/kit/use-format';
 import { isPlatformId } from '@platform/platforms';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@platform/ui/card';
+
+import { compareCsvColumns } from '../compare-csv';
 
 export interface CompareRow {
   key: string
@@ -30,6 +35,7 @@ interface CompareTableProps {
 
 export function CompareTable({ definition, rows, deltaLabel }: CompareTableProps) {
   const format = useFormatOptions();
+  const { range } = useGlobalFilter();
   const fmt = (value: number) => formatMetric(value, definition.unit, format);
   return (
     <Card data-testid="compare-summary-table">
@@ -38,6 +44,7 @@ export function CompareTable({ definition, rows, deltaLabel }: CompareTableProps
           <CardTitle>Summary</CardTitle>
           <CardDescription>{`${definition.label} over the range`}</CardDescription>
         </div>
+        <ExportCsvButton rows={rows} columns={compareCsvColumns(definition.label, deltaLabel)} fileName={csvFileName({ view: 'compare', from: range.from, to: range.to })} />
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <table className="w-full text-body-sm tabular-nums">
