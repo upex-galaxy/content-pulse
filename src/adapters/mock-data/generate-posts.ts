@@ -25,6 +25,11 @@ const FORMAT_REACH: Record<PostFormat, number> = {
   live: 0.6,
 };
 
+const TIKTOK_DURATIONS: Partial<Record<PostFormat, readonly [number, number]>> = {
+  video: [15, 180],
+  live: [60, 300],
+};
+
 interface DraftPost {
   platform: PlatformId
   date: IsoDate
@@ -50,7 +55,7 @@ function duration(rng: Rng, post: { format: PostFormat, platform: PlatformId }):
   if (!range) {
     return 0;
   }
-  const [min, max] = platform === 'tiktok' && format === 'video' ? [15, 180] : range;
+  const [min, max] = platform === 'tiktok' ? TIKTOK_DURATIONS[format] ?? range : range;
   return rng.int(min, max);
 }
 
