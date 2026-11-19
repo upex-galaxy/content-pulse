@@ -62,6 +62,7 @@ Who authors: a human architect directly, **or** an AI workflow that detected an 
 
 | ADR | Title | Status | Supersedes | Superseded by |
 | --- | ----- | ------ | ---------- | ------------- |
+| [ADR-0001](./ADR-0001-client-side-deterministic-mock-data.md) | All data comes from a client-side, deterministic mock data engine (seeded PRNG, fixed reference date) | Accepted | — | — |
 | [ADR-0002](./ADR-0002-multi-harness-single-source.md) | One instruction source and one skill store for three harnesses (`AGENTS.md` canonical, `CLAUDE.md` shim, `.agents/skills/` store, generated adapters, parity gate, updater migration) | Accepted (items 3, 6 in part, 8 superseded) | — | ADR-0004 (item 8), ADR-0006 (item 3, item 6 wrapper half) |
 | [ADR-0003](./ADR-0003-forensic-measurements-ledger.md) | Doctrine keeps the why; the measured figures and dates live here (Critical Rule #17 forensic-note split + the ledger of measurements behind the boilerplate's doctrine) | Accepted | — | — |
 | [ADR-0004](./ADR-0004-harness-agnostic-commit-trailers.md) | Harness-agnostic forensic trailers on every agent commit (`Worktree:` + `Session:` from the hook's `AGENT IDENTITY:` line; `Claude-Session:` and every branded trailer forbidden; WARN-only `commit-msg` check) | Accepted | ADR-0002 (item 8) | — |
@@ -86,6 +87,9 @@ Who authors: a human architect directly, **or** an AI workflow that detected an 
 | [ADR-0023](./ADR-0023-guard-architecture.md) | GUARD (Guarded Unidirectional Agent-Ready Development) is the product architecture: four layers with one direction (`platform`, `adapters`, `features`, `app`), one door per feature, a generated `guard-manifest.json`, an inline `guard` ESLint plugin at `warn` then `error`, Critical Rule 18, and an example feature the installer pre-inserts (twin of agentic-qa ADR-0027) | Accepted | — | — |
 | [ADR-0024](./ADR-0024-oxlint-at-commit-eslint-as-gate.md) | Oxlint runs the GUARD rules at commit through the shared `guard` plugin file, ESLint stays the CI gate | Accepted | — | — |
 | [ADR-0025](./ADR-0025-orchestration-doctrine-moves-to-a-user-level-skill.md) | The orchestration doctrine moves to the user-level skill `agent-orchestration` (`upex-galaxy/agentic-user-skills`); `orca-orchestration` stays as a transition stub and this repo keeps its own parts in `agentic-dev-core/references/fleet-*.md` | Accepted | none | none |
+| [ADR-0026](./ADR-0026-global-filter-in-url-search-params.md) | The global filter lives in the URL search params | Accepted | — | — |
+| [ADR-0027](./ADR-0027-versioned-namespaced-local-storage.md) | Local data goes through one namespaced, schema-versioned storage wrapper | Accepted | — | — |
+| [ADR-0028](./ADR-0028-no-request-leaves-localhost.md) | No runtime request leaves the local host | Accepted | — | — |
 
 > Keep this table in sync whenever an ADR is added or its status changes. It is the fast index every session reads first.
 >
