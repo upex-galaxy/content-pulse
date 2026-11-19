@@ -133,9 +133,9 @@ export function findAccount(id: string, dataset: Dataset = getDataset()): Accoun
   return dataset.accounts.find(account => account.id === id) ?? null;
 }
 
-export function selectAccountMedian(query: { accountId: string, value: (totals: PostTotals) => number }, dataset: Dataset = getDataset()): number {
+export function selectAccountMedian(query: { accountId: string, value: (totals: PostTotals) => number, include?: (totals: PostTotals) => boolean }, dataset: Dataset = getDataset()): number {
   const values = dataset.posts
-    .filter(post => post.accountId === query.accountId && post.status === 'published')
+    .filter(post => post.accountId === query.accountId && post.status === 'published' && (!query.include || query.include(dataset.totals[post.id])))
     .map(post => query.value(dataset.totals[post.id]))
     .sort((a, b) => a - b);
   if (values.length === 0) {
