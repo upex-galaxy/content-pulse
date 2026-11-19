@@ -24,7 +24,7 @@ export function ChoiceGroup<T extends string>({ name, label, value, options, onC
           key={option.value}
           htmlFor={`${id}-${option.value}`}
           className={cn(
-            'cursor-pointer rounded-sm px-3 py-1.5 text-label text-muted-foreground has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
+            'cursor-pointer rounded-sm px-3 py-1.5 text-label text-muted-foreground has-[:focus-visible]:[outline-style:solid] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
             value === option.value && 'bg-primary text-primary-foreground',
           )}
         >
