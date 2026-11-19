@@ -64,41 +64,43 @@ export function LineChart({ labels, series, formatValue, ariaLabel, area = false
             <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${100 - toPercent(tick, scale)}%` }}>{formatValue(tick)}</span>
           ))}
         </div>
-        <div
-          role="img"
-          aria-label={ariaLabel}
-          aria-describedby={active === null ? undefined : tooltipId}
-          tabIndex={0}
-          className="relative min-w-0 flex-1 rounded-sm"
-          style={{ height }}
-          onPointerMove={onPointerMove}
-          onPointerLeave={() => setActive(null)}
-          onKeyDown={onKeyDown}
-          onBlur={() => setActive(null)}
-        >
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-            {scale.ticks.map(tick => (
-              <line key={tick} x1={0} x2={100} y1={100 - toPercent(tick, scale)} y2={100 - toPercent(tick, scale)} className="stroke-border" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-            ))}
-            {area && series.map(entry => (
-              <path key={`${entry.key}-area`} d={areaPath(entry.values, scale)} className={SERIES_FILL[entry.color]} opacity={0.12} />
-            ))}
-            {series.map(entry => (
-              <path
-                key={entry.key}
-                d={linePath(entry.values, scale)}
-                fill="none"
-                className={SERIES_STROKE[entry.color]}
-                strokeWidth={2}
-                strokeDasharray={entry.dashed ? '5 4' : undefined}
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-            {active !== null && (
-              <line x1={xOf(active)} x2={xOf(active)} y1={0} y2={100} className="stroke-input" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-            )}
-          </svg>
+        <div className="relative min-w-0 flex-1" style={{ height }}>
+          <div
+            role="group"
+            aria-roledescription="chart"
+            aria-label={ariaLabel}
+            aria-describedby={active === null ? undefined : tooltipId}
+            tabIndex={0}
+            className="absolute inset-0 rounded-sm"
+            onPointerMove={onPointerMove}
+            onPointerLeave={() => setActive(null)}
+            onKeyDown={onKeyDown}
+            onBlur={() => setActive(null)}
+          >
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+              {scale.ticks.map(tick => (
+                <line key={tick} x1={0} x2={100} y1={100 - toPercent(tick, scale)} y2={100 - toPercent(tick, scale)} className="stroke-border" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              ))}
+              {area && series.map(entry => (
+                <path key={`${entry.key}-area`} d={areaPath(entry.values, scale)} className={SERIES_FILL[entry.color]} opacity={0.12} />
+              ))}
+              {series.map(entry => (
+                <path
+                  key={entry.key}
+                  d={linePath(entry.values, scale)}
+                  fill="none"
+                  className={SERIES_STROKE[entry.color]}
+                  strokeWidth={2}
+                  strokeDasharray={entry.dashed ? '5 4' : undefined}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+              {active !== null && (
+                <line x1={xOf(active)} x2={xOf(active)} y1={0} y2={100} className="stroke-input" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              )}
+            </svg>
+          </div>
           {active !== null && (
             <div
               id={tooltipId}

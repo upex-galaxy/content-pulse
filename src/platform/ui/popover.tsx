@@ -55,7 +55,17 @@ export function Popover({ children, className }: { children: ReactNode, classNam
 
   return (
     <PopoverContext value={value}>
-      <div ref={rootRef} className={cn('relative inline-flex', className)}>{children}</div>
+      <div
+        ref={rootRef}
+        className={cn('relative inline-flex', className)}
+        onBlur={(event) => {
+          if (open && !event.currentTarget.contains(event.relatedTarget)) {
+            setOpen(false);
+          }
+        }}
+      >
+        {children}
+      </div>
     </PopoverContext>
   );
 }
@@ -85,7 +95,6 @@ export function PopoverContent({ className, align = 'start', ...props }: Compone
   return (
     <div
       id={contentId}
-      role="dialog"
       className={cn('absolute top-full z-popover mt-1.5 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md', align === 'start' ? 'left-0' : 'right-0', className)}
       {...props}
     />

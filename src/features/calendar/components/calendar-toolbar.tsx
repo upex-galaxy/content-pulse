@@ -17,11 +17,12 @@ export interface CalendarToolbarProps {
 }
 
 const VIEW_TEXT: Record<CalendarView, string> = { month: 'Month', week: 'Week', agenda: 'Agenda' };
+const SHIFT_UNIT: Record<CalendarView, string> = { month: 'month', week: 'week', agenda: 'period' };
 const STATUS_TEXT: Record<StatusFilter, string> = { all: 'All statuses', published: 'Published', scheduled: 'Scheduled', draft: 'Draft' };
 
 export function CalendarToolbar({ view, status, label, onView, onShift, onReference, onStatus }: CalendarToolbarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Calendar controls" data-testid="calendar-toolbar">
+    <div className="flex flex-wrap items-center gap-2" data-testid="calendar-toolbar">
       <div role="group" aria-label="View" className="inline-flex gap-1 rounded-md border border-border p-0.5">
         {CALENDAR_VIEWS.map(option => (
           <Button
@@ -37,8 +38,8 @@ export function CalendarToolbar({ view, status, label, onView, onShift, onRefere
         ))}
       </div>
       <div className="inline-flex items-center gap-1">
-        <Button size="icon" variant="secondary" aria-label="Previous" data-testid="calendar-prev" onClick={() => onShift(-1)}><ChevronLeft aria-hidden /></Button>
-        <Button size="icon" variant="secondary" aria-label="Next" data-testid="calendar-next" onClick={() => onShift(1)}><ChevronRight aria-hidden /></Button>
+        <Button size="icon" variant="secondary" aria-label={`Previous ${SHIFT_UNIT[view]}`} data-testid="calendar-prev" onClick={() => onShift(-1)}><ChevronLeft aria-hidden /></Button>
+        <Button size="icon" variant="secondary" aria-label={`Next ${SHIFT_UNIT[view]}`} data-testid="calendar-next" onClick={() => onShift(1)}><ChevronRight aria-hidden /></Button>
         <Button variant="secondary" data-testid="calendar-reference-date" onClick={onReference}>Reference date</Button>
       </div>
       <h2 className="text-h2" aria-live="polite" data-testid="calendar-period">{label}</h2>

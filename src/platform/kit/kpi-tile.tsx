@@ -18,11 +18,11 @@ export function KpiTile({ label, value, delta, deltaText, comparison, sparkline,
   const Icon = direction === 'up' ? ArrowUpRight : direction === 'down' ? ArrowDownRight : Minus;
   return (
     <article className={cn('flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-4', className)}>
-      <h3 className="truncate text-caption text-muted-foreground">{label}</h3>
+      <h2 className="truncate text-caption text-muted-foreground">{label}</h2>
       <p className="text-kpi tabular-nums text-foreground">{value}</p>
       <p
         className={cn(
-          'flex items-center gap-1 text-caption tabular-nums',
+          'flex flex-wrap items-center gap-x-1 text-caption tabular-nums',
           direction === 'up' && 'text-success',
           direction === 'down' && 'text-error',
           direction === 'none' && 'text-muted-foreground',
@@ -40,7 +40,7 @@ export function KpiTile({ label, value, delta, deltaText, comparison, sparkline,
                 </>
               )}
         </span>
-        {delta !== null && <span className="truncate text-muted-foreground">{comparison}</span>}
+        {delta !== null && <span className="text-muted-foreground">{comparison}</span>}
       </p>
       {sparkline && <Sparkline values={sparkline} />}
     </article>

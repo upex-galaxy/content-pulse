@@ -27,11 +27,11 @@ export function Splits({ model }: { model: AudienceModel }) {
       >
         <div className="flex flex-col gap-4">
           <div data-testid="age-chart">
-            <h4 className="mb-2 text-label text-foreground">Age</h4>
+            <h3 className="mb-2 text-label text-foreground">Age</h3>
             <BarChart labels={model.ageBuckets.map(item => item.name)} values={model.ageBuckets.map(item => item.share)} formatValue={fmt} ariaLabel={`Age split: ${describe(model.ageBuckets, fmt)}`} height={140} />
           </div>
           <div data-testid="gender-chart">
-            <h4 className="mb-2 text-label text-foreground">Gender</h4>
+            <h3 className="mb-2 text-label text-foreground">Gender</h3>
             <BarList items={gender} formatValue={fmt} ariaLabel={`Gender split: ${describe(model.gender, fmt)}`} />
           </div>
         </div>
