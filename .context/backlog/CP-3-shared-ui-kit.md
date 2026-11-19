@@ -119,7 +119,7 @@ Feature: Shared UI kit, CSV export and storage
 
 ## Owning module and boundaries
 
-Module `bootstrap` (round 2). Writes the shared UI kit and CSV, formatting code in the platform layer (folder fixed by the bootstrap plan, outside every feature folder), and `src/adapters/storage/` with the `Settings` type and defaults.
+Module `bootstrap` (round 2). Writes the shared UI kit and CSV, formatting code in the platform layer (folder fixed by the bootstrap plan, outside every feature folder), and `src/platform/storage/` with the `Settings` type and defaults in `src/platform/settings/` (both in the platform layer, as built in round 2).
 
 ## Traceability
 

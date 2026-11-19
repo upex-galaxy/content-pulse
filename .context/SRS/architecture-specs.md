@@ -16,7 +16,7 @@ flowchart LR
     app["App routes and layout<br/>(L4 app)"]
     features["Features: overview, platforms, posts,<br/>calendar, audience, alerts, compare, settings, shell<br/>(L3 features)"]
     engine["Mock data engine<br/>seeded PRNG, selectors, alert evaluation<br/>(L2 adapters/mock-data)"]
-    storage["Storage wrapper<br/>(L2 adapters/storage)"]
+    storage["Storage wrapper<br/>(L1 platform/storage)"]
     platform["Platform: UI kit, CSV, formatting, URL filter parsing<br/>(L1 platform)"]
     ls[("localStorage<br/>content-pulse:*")]
     url[("URL search params<br/>range, platforms")]

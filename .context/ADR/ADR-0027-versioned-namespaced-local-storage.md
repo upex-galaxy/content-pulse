@@ -15,7 +15,7 @@ Three kinds of user data must survive a reload: settings, alert rules and alert 
 
 ## Decision
 
-We will read and write local data only through one wrapper in `src/adapters/storage/`. Every key lives under the namespace `content-pulse:`; every stored object carries a schema version. On load, an older version is migrated; an unknown version or unreadable JSON is replaced by defaults. When local storage is unavailable, the app runs on in-memory defaults and tells the user once. "Reset all local data" removes every key in the namespace and nothing else.
+We will read and write local data only through one wrapper in `src/platform/storage/` (L1 platform; the round 2 build placed it there because it touches only browser storage, not an outside service). Every key lives under the namespace `content-pulse:`; every stored object carries a schema version. On load, an older version is migrated; an unknown version or unreadable JSON is replaced by defaults. When local storage is unavailable, the app runs on in-memory defaults and tells the user once. "Reset all local data" removes every key in the namespace and nothing else.
 
 Invariant: no feature calls `localStorage` directly. The one exception is the no-flash theme script in the root layout, which must run before the app loads; it only reads the theme field of the settings key and falls back to `system`.
 
