@@ -2,7 +2,7 @@
 
 import type { MetricId } from '@adapters/mock-data';
 
-import { DEFAULT_ALERT_RULES, evaluateAlerts } from '@adapters/mock-data';
+import { useAlertFeed } from '@features/alerts';
 import { useGlobalFilter } from '@features/shell';
 import { PageHeader } from '@platform/kit';
 import { useMemo, useState } from 'react';
@@ -18,10 +18,11 @@ export function OverviewView() {
   const { filter, range } = useGlobalFilter();
   const [metric, setMetric] = useState<MetricId>('reach');
   const platforms = filter.platforms;
+  const { rules, feed } = useAlertFeed();
   const tiles = useMemo(() => buildTiles({ range, platforms }), [range, platforms]);
   const top = useMemo(() => topPosts({ range, platforms }), [range, platforms]);
   const share = useMemo(() => buildShare({ metric, range, platforms }), [metric, range, platforms]);
-  const alerts = useMemo(() => latestAlerts({ alerts: evaluateAlerts(DEFAULT_ALERT_RULES), rules: DEFAULT_ALERT_RULES, range, platforms }), [range, platforms]);
+  const alerts = useMemo(() => latestAlerts({ alerts: feed, rules, range, platforms }), [feed, rules, range, platforms]);
   return (
     <div className="flex flex-col gap-6" data-testid="overview-page">
       <PageHeader title="Overview" description="How your platforms are doing for the selected range." />
