@@ -1,12 +1,9 @@
 import type { AudienceSnapshot, Share } from '@adapters/mock-data';
+import type { WeekStart } from '@platform/dates';
 import type { DateRange } from '@platform/filter';
 import type { PlatformId } from '@platform/platforms';
 
-import { DATASET_WINDOW } from '@adapters/mock-data/constants';
-import { combineAudience } from '@adapters/mock-data/derived';
-import { selectAudience, selectMetricSeries, selectMetricValue } from '@adapters/mock-data/selectors';
-
-type WeekStart = 'monday' | 'sunday';
+import { combineAudience, DATASET_WINDOW, selectAudience, selectMetricSeries, selectMetricValue } from '@adapters/mock-data';
 
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 export const HOUR_LABELS: readonly string[] = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'));

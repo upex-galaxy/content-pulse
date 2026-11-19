@@ -46,6 +46,7 @@ interface MetricSpec {
   label: string
   unit: MetricUnit
   of: (totals: PostTotals) => number
+  include?: (totals: PostTotals) => boolean
 }
 
 function rate(totals: PostTotals): number {
@@ -64,7 +65,7 @@ const METRIC_SPECS: readonly MetricSpec[] = [
   { id: 'comments', label: 'Comments', unit: 'count', of: totals => totals.comments },
   { id: 'likes', label: 'Likes', unit: 'count', of: totals => totals.likes },
   { id: 'watchTime', label: 'Watch time', unit: 'hours', of: totals => totals.watchTimeSec / 3600 },
-  { id: 'completionRate', label: 'Completion rate', unit: 'percent', of: totals => totals.completionRate },
+  { id: 'completionRate', label: 'Completion rate', unit: 'percent', of: totals => totals.completionRate, include: totals => totals.completionRate > 0 },
   { id: 'followersGained', label: 'Followers gained', unit: 'count', of: totals => totals.followersGained },
 ];
 
@@ -94,7 +95,7 @@ export function buildPostDetail(id: string, dataset: Dataset = getDataset()): Po
   }
   const metrics: DetailMetric[] = METRIC_SPECS.map((spec) => {
     const raw = spec.of(totals);
-    const median = selectAccountMedian({ accountId: post.accountId, value: spec.of }, dataset);
+    const median = selectAccountMedian({ accountId: post.accountId, value: spec.of, include: spec.include }, dataset);
     const missing = spec.id === 'completionRate' && raw === 0;
     return { id: spec.id, label: spec.label, unit: spec.unit, value: missing ? null : raw, median, difference: missing ? null : percentDifference(raw, median) };
   });

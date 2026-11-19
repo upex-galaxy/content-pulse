@@ -96,3 +96,20 @@ describe('buildPostDetail', () => {
     expect(completion.difference).toBeNull();
   });
 });
+
+describe('completion rate median', () => {
+  it('ignores posts without video data', () => {
+    const video = dataset.posts.find(post => post.platform === 'facebook' && post.status === 'published' && dataset.totals[post.id].completionRate > 0)!;
+    const detail = buildPostDetail(video.id, dataset)!;
+    const rates = dataset.posts
+      .filter(post => post.accountId === video.accountId && post.status === 'published' && dataset.totals[post.id].completionRate > 0)
+      .map(post => dataset.totals[post.id].completionRate)
+      .sort((a, b) => a - b);
+    const middle = Math.floor(rates.length / 2);
+    const expected = rates.length % 2 === 1 ? rates[middle] : (rates[middle - 1] + rates[middle]) / 2;
+    const completion = detail.metrics.find(metric => metric.id === 'completionRate')!;
+    expect(completion.median).toBeGreaterThan(0);
+    expect(completion.median).toBe(expected);
+    expect(completion.difference).not.toBeNull();
+  });
+});

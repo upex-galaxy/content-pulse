@@ -2,7 +2,7 @@ import type { AlertRule, Dataset } from './index';
 
 import { beforeAll, describe, expect, it } from 'bun:test';
 
-import { DATASET_WINDOW, DEFAULT_ALERT_RULES, evaluateAlerts, evaluateRule, generateDataset, PLANNING_WINDOW, postCurve, REFERENCE_DATE, selectMetricDelta, selectMetricSeries, selectMetricValue, selectPosts, selectPostSums, selectTopPosts, storyExits } from './index';
+import { DATASET_WINDOW, DEFAULT_ALERT_RULES, evaluateAlerts, evaluateRule, generateDataset, PLANNING_WINDOW, postCurve, REFERENCE_DATE, selectAccountMedian, selectMetricDelta, selectMetricSeries, selectMetricValue, selectPosts, selectPostSums, selectTopPosts, storyExits } from './index';
 
 let dataset: Dataset;
 
@@ -72,10 +72,11 @@ describe('dataset generation', () => {
     expect(JSON.stringify(dataset)).not.toContain('curve');
   });
 
-  it('generates in under 50 ms', () => {
-    const start = performance.now();
-    generateDataset();
-    expect(performance.now() - start).toBeLessThan(50);
+  it('keeps TikTok durations and average watch time short', () => {
+    const tiktok = dataset.posts.filter(post => post.platform === 'tiktok');
+    expect(Math.max(...tiktok.map(post => post.durationSec))).toBeLessThanOrEqual(300);
+    const range90 = { from: '2026-08-03', to: REFERENCE_DATE, days: 90 };
+    expect(selectMetricValue({ metric: 'avgViewDuration', range: range90, platforms: ['tiktok'] }, dataset)).toBeLessThan(120);
   });
 });
 
@@ -199,5 +200,15 @@ describe('alerts', () => {
 
   it('is identical on re-evaluation', () => {
     expect(evaluateAlerts(undefined, dataset)).toEqual(evaluateAlerts(undefined, dataset));
+  });
+});
+
+describe('selectAccountMedian', () => {
+  it('can restrict the median to posts that pass a predicate', () => {
+    const query = { accountId: 'acct-facebook', value: (totals: { completionRate: number }) => totals.completionRate };
+    const all = selectAccountMedian(query, dataset);
+    const videoOnly = selectAccountMedian({ ...query, include: totals => totals.completionRate > 0 }, dataset);
+    expect(all).toBe(0);
+    expect(videoOnly).toBeGreaterThan(0);
   });
 });

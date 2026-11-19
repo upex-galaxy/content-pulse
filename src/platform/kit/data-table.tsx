@@ -11,7 +11,7 @@ import { useId, useMemo, useState } from 'react';
 import { cn } from '../cn';
 import { toCsv } from '../csv';
 import { downloadCsv } from '../download';
-import { applyTableState, distinctValues, initialTableState, nextSort } from '../table-model';
+import { applyTableState, distinctValues, initialTableState, nextSort, pagerLabel, stepPage } from '../table-model';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
@@ -101,14 +101,14 @@ export function DataTable<T>({ columns, rows, getRowId, caption, csvFileName, in
         <div className="relative min-w-48 flex-1 sm:max-w-xs">
           <label htmlFor={searchId} className="sr-only">Search</label>
           <Search aria-hidden className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input id={searchId} type="search" placeholder="Search" value={state.search} onChange={event => update({ search: event.target.value })} className="pl-8" />
+          <Input id={searchId} type="search" data-testid="table-search" placeholder="Search" value={state.search} onChange={event => update({ search: event.target.value })} className="pl-8" />
         </div>
         {filterable.map((column) => {
           const count = state.filters[column.id]?.length ?? 0;
           return (
             <Popover key={column.id}>
               <PopoverTrigger asChild>
-                <Button size="sm" variant="secondary">
+                <Button size="sm" variant="secondary" data-testid={`table-filter-${column.id}`}>
                   <Filter aria-hidden />
                   {column.header}
                   {count > 0 && (
@@ -120,7 +120,7 @@ export function DataTable<T>({ columns, rows, getRowId, caption, csvFileName, in
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-60" aria-label={`Filter by ${column.header}`}>
+              <PopoverContent className="w-60" aria-label={`Filter by ${column.header}`} data-testid={`table-filter-${column.id}-menu`}>
                 <CheckList options={distinctValues(rows, column)} selected={state.filters[column.id] ?? []} onToggle={value => toggleFilter(column.id, value)} format={column.formatFilterValue} />
               </PopoverContent>
             </Popover>
@@ -128,12 +128,12 @@ export function DataTable<T>({ columns, rows, getRowId, caption, csvFileName, in
         })}
         <Popover>
           <PopoverTrigger asChild>
-            <Button size="sm" variant="secondary">
+            <Button size="sm" variant="secondary" data-testid="table-columns">
               <Columns3 aria-hidden />
               Columns
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-60" align="end" aria-label="Visible columns">
+          <PopoverContent className="w-60" align="end" aria-label="Visible columns" data-testid="table-columns-menu">
             <CheckList
               options={columns.filter(column => column.hideable !== false).map(column => column.id)}
               selected={columns.filter(column => !hidden.includes(column.id)).map(column => column.id)}
@@ -144,7 +144,7 @@ export function DataTable<T>({ columns, rows, getRowId, caption, csvFileName, in
         </Popover>
         {toolbar}
         {csvFileName && (
-          <Button size="sm" variant="primary" className="ml-auto" onClick={exportCsv} disabled={view.total === 0}>
+          <Button size="sm" variant="primary" className="ml-auto" onClick={exportCsv} disabled={view.total === 0} data-testid="table-export">
             <Download aria-hidden />
             Export CSV
           </Button>
@@ -192,22 +192,16 @@ export function DataTable<T>({ columns, rows, getRowId, caption, csvFileName, in
         {view.total === 0 && <EmptyState title={emptyTitle} description={emptyDescription} />}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-muted-foreground">
-        <p aria-live="polite" className="tabular-nums">
+        <p aria-live="polite" className="tabular-nums" data-testid="table-range">
           {view.total === 0 ? 'No rows' : `Showing ${first} to ${last} of ${view.total}`}
         </p>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={() => setState(current => ({ ...current, page: current.page - 1 }))} disabled={view.page === 0}>
+          <Button size="sm" variant="secondary" onClick={() => setState(current => ({ ...current, page: stepPage(view, -1) }))} disabled={view.page === 0} data-testid="table-page-previous">
             <ChevronLeft aria-hidden />
             Previous
           </Button>
-          <span className="tabular-nums">
-            Page
-            {view.page + 1}
-            {' '}
-            of
-            {view.pageCount}
-          </span>
-          <Button size="sm" variant="secondary" onClick={() => setState(current => ({ ...current, page: current.page + 1 }))} disabled={view.page >= view.pageCount - 1}>
+          <span className="tabular-nums" data-testid="table-page-label">{pagerLabel(view)}</span>
+          <Button size="sm" variant="secondary" onClick={() => setState(current => ({ ...current, page: stepPage(view, 1) }))} disabled={view.page >= view.pageCount - 1} data-testid="table-page-next">
             Next
             <ChevronRight aria-hidden />
           </Button>
