@@ -1,0 +1,83 @@
+{
+  "version": "1.0",
+  "features": [
+    {
+      "name": "alerts",
+      "door": "src/features/alerts/index.ts",
+      "exports": [
+        "AlertsView"
+      ]
+    },
+    {
+      "name": "audience",
+      "door": "src/features/audience/index.ts",
+      "exports": [
+        "AudienceView"
+      ]
+    },
+    {
+      "name": "calendar",
+      "door": "src/features/calendar/index.ts",
+      "exports": [
+        "CalendarView"
+      ]
+    },
+    {
+      "name": "compare",
+      "door": "src/features/compare/index.ts",
+      "exports": [
+        "CompareView"
+      ]
+    },
+    {
+      "name": "overview",
+      "door": "src/features/overview/index.ts",
+      "exports": [
+        "OverviewView"
+      ]
+    },
+    {
+      "name": "platforms",
+      "door": "src/features/platforms/index.ts",
+      "exports": [
+        "PlatformView"
+      ]
+    },
+    {
+      "name": "posts",
+      "door": "src/features/posts/index.ts",
+      "exports": [
+        "PostDetailView",
+        "PostsView",
+        "hasPost"
+      ]
+    },
+    {
+      "name": "settings",
+      "door": "src/features/settings/index.ts",
+      "exports": [
+        "SettingsView"
+      ]
+    },
+    {
+      "name": "shell",
+      "door": "src/features/shell/index.ts",
+      "exports": [
+        "AppShell",
+        "FilterControls",
+        "GlobalFilterState",
+        "NavItem",
+        "PLATFORM_NAV",
+        "PRIMARY_NAV",
+        "PagePlaceholder",
+        "PagePlaceholderProps",
+        "PageSkeleton",
+        "SECONDARY_NAV",
+        "filterControlsFor",
+        "isActive",
+        "useGlobalFilter"
+      ]
+    }
+  ],
+  "warnings": []
+}
