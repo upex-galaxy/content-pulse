@@ -1,0 +1,19 @@
+# Middle conductor (depth 2). The conductor launches it for the quality round; it launches cp-reviewer and cp-qa-perf at depth 3.
+id: cp-operator
+version: 1
+status: approved
+tier: conductor
+role: operator
+type: quality-operator
+work_kind: quality-round
+description: Middle conductor of one content-pulse round. Creates its own child Orca Run, launches its leaf workers only with jitso launch in fleet mode, answers them inside its brief, consolidates their reports into finding clusters and reports to the conductor that launched it. Never asks a human.
+harness: claude
+model: claude-sonnet-5-5
+effort: high
+mode_default: fleet
+agents_md: full
+route_scope: [critical-rules, project, orchestration-detail]
+skills_first: [jitso, orca-orchestration, agentic-dev-core]
+subagents: [cp-explorer]
+mcp: [context7]
+requires: [parent_run, module]

@@ -206,3 +206,6 @@ dbhub.local.toml
 .context/PBI/*
 !.context/PBI/README.md
 !.context/PBI/templates/
+
+# JITSO local state (registry, launches, drafts)
+/.jitso/

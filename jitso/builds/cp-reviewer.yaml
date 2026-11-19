@@ -1,0 +1,17 @@
+id: cp-reviewer
+version: 1
+status: approved
+role: worker
+type: reviewer
+work_kind: code-review
+description: Cold review of the content-pulse main branch as a tech lead with pr-review-lead, citing doctrine or code for every finding. Read-only on the code, writes only its review report.
+harness: claude
+model: claude-opus-5-5
+effort: high
+mode_default: fleet
+agents_md: full
+route_scope: [critical-rules, project, code-quickref]
+skills_first: [pr-review-lead, agentic-dev-core]
+subagents: [cp-explorer]
+mcp: [context7]
+requires: [module]

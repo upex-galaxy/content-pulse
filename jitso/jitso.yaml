@@ -1,0 +1,39 @@
+# JITSO allowlists for content-pulse, proposed by the jitso-e2e design (2026-11-19).
+# Copied to <project>/jitso/jitso.yaml by SETUP step 10. A build may name only what is listed here.
+# Models are full ids, never aliases. MCP is context7 only: supabase and n8n have no credentials here.
+# SETUP step 10 appends to skills every community skill that exists under .agents/skills/ after bun setup.
+version: 1
+
+models:
+  - claude-opus-5-5
+  - claude-sonnet-5-5
+  - claude-haiku-5-5
+
+efforts: [low, medium, high]
+
+mcp: [context7]
+
+skills:
+  - jitso
+  - orca-orchestration
+  - agentic-dev-core
+  - project-foundation
+  - design-system
+  - project-bootstrap
+  - project-context
+  - product-management
+  - sprint-development
+  - unit-testing
+  - git-flow-master
+  - pr-review-lead
+  - session-handoff
+  - frontend-design
+  - shadcn
+  - tailwind-css-patterns
+
+# Only the read-only subagent builds name tools. AskUserQuestion is never listed.
+tools: [Read, Glob, Grep, Bash]
+
+fields:
+  parent_run: '^run_[A-Za-z0-9_-]+$'
+  module: '^[a-z][a-z0-9-]{1,40}$'

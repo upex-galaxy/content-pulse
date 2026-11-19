@@ -18,9 +18,10 @@ backend:
   backend_entry: null # TODO: fill per project — Backend source entry point (e.g. src/)
 
 frontend:
-  frontend_repo: null # TODO: fill per project — Relative path to frontend repository (e.g. ../my-frontend)
-  frontend_stack: null # TODO: fill per project — Frontend technology stack (e.g. React + TypeScript)
-  frontend_entry: null # TODO: fill per project — Frontend source entry point (e.g. src/)
+  frontend_repo: . # TODO: fill per project — Relative path to frontend repository (e.g. ../my-frontend)
+  frontend_stack: Next.js App Router + TypeScript + Tailwind + shadcn (frontend
+    only, mock data) # TODO: fill per project — Frontend technology stack (e.g. React + TypeScript)
+  frontend_entry: . # TODO: fill per project — Frontend source entry point (e.g. src/)
   design_md_path: null # OPTIONAL — path to DESIGN.md produced by /design-system. Defaults to ./DESIGN.md when null. Override only for atypical layouts (e.g. .context/DESIGN.md).
 
 database:
@@ -38,26 +39,27 @@ stack:
   app_root: . # directory holding the app's package.json, relative to the repo root (monorepo: e.g. apps/web)
   framework: nextjs-app-router # nextjs-app-router | nextjs-pages | other
   package_manager: bun # bun | pnpm | npm | yarn
-  scripts: # script NAMES in the app's package.json; null = the app has no such script
+  scripts:
+    # script NAMES in the app's package.json; null = the app has no such script
     dev: dev
     build: build
     lint: lint:check
     types: types:check
     test: test
-    db_types: db:types
+    db_types: null
   database:
-    engine: postgres # postgres | other | none
-    provider: supabase # supabase | other | none
+    engine: none # postgres | other | none
+    provider: none # supabase | other | none
     schema_source: live # live | migrations. Which one project-context trusts: the database itself (through the db MCP) or the migration files in migrations_dir
     migrations_dir: null # directory of migration files, relative to app_root; null = none in the repo (the db MCP's migration list is the ledger)
-    migrations_tool: supabase-mcp # supabase-mcp | supabase-cli | prisma | drizzle | none. How a schema change is applied
-    types_path: src/types/supabase.ts # generated database types, relative to app_root; null = none
+    migrations_tool: none # supabase-mcp | supabase-cli | prisma | drizzle | none. How a schema change is applied
+    types_path: null # generated database types, relative to app_root; null = none
   ui:
     css: tailwind-v3 # tailwind-v3 | tailwind-v4 | css-modules | other
     kit: shadcn # shadcn | other | none
     icons: lucide # lucide | other | none
-  hosting: vercel # vercel | netlify | other | none
-  ci: github-actions # github-actions | gitlab | other | none
+  hosting: none # vercel | netlify | other | none
+  ci: none # github-actions | gitlab | other | none
   test_runner: null # vitest | jest | bun | playwright | other | none; null = not chosen yet (/unit-testing picks one)
   conventions:
     import_alias: '@/' # path alias the app's tsconfig declares for its source root; null = none
@@ -77,7 +79,7 @@ issue_tracker:
   atlassian_url: null # TODO: fill per project — Atlassian instance base URL (e.g. https://company.atlassian.net). The acli `--site` slug is derived from this (strip `https://`); no separate ATLASSIAN_SITE variable.
 
 testing:
-  default_env: null # TODO: fill per project — Default working environment — must match a key under `environments:` (e.g. staging)
+  default_env: local # TODO: fill per project — Default working environment — must match a key under `environments:` (e.g. staging)
   # Identity used by ANY automation that drives the running app as a user:
   # live-UI validation, smoke checks, authenticated HTTP probes.
   # Skills read VARIABLE NAMES from here and resolve the values from `.env` at
@@ -104,7 +106,7 @@ testing:
 # adds the agents you select (it never removes one); edit the list to drop one.
 # The boilerplate itself always checks every harness, whatever this says.
 # Read directly by cli/lib/harness-selection.ts (not a {{VAR}} token) -> skipped by vars:check.
-harnesses: null # TODO: e.g. [claude]
+harnesses: [claude] # TODO: e.g. [claude]
 
 # Git workflow for THIS project — the SOURCE OF TRUTH read by the git-flow-master skill
 # before any git/gh operation. Ships `solo-main` as a DEFAULT — `meta.strategy_source` says
@@ -115,24 +117,27 @@ harnesses: null # TODO: e.g. [claude]
 # `agents:setup`. These leaves are read directly (not {{VAR}} template vars) → skipped by vars:check.
 git_strategy:
   strategy: solo-main # DEFAULT, not a decision — see meta.strategy_source. One of: solo-main | main-integration | enterprise | trunk-based | gitflow | github-flow | gitlab-flow
-  description: >
-    TODO: describe this project's branching strategy in prose: which branches are
-    long-lived, how work reaches the release branch, and any operational note the AI
-    needs before it runs a git command. Filled by the git-flow-master Strategy Setup
-    questionnaire, or by hand.
+  description: >-
+    Single local branch main, no remote. A JITSO fleet builds the product with
+    nobody present. Workers commit on their own branch in their own worktree and
+    never push; only the conductor merges into main, locally, with git merge
+    --no-ff. No pull requests and no deploys.
   branches:
     production: main # release / default branch
     integration: null # long-lived integration branch name (e.g. staging), or null
     ephemeral_pattern: null # on-demand trunk pattern, or null
-  protected: [main] # branches that are never force-pushed and never rewritten (AGENTS.md Critical Rule #5). Add the integration branch here too when the strategy has one.
-  decisions: # captured by the Strategy Setup questionnaire (Q1/Q2/Q3)
+  protected:
+    - main
+  decisions:
+    # captured by the Strategy Setup questionnaire (Q1/Q2/Q3)
     promote_method: n/a # ff-only | merge-commit | squash | n/a
     feature_merge: n/a # merge-commit | squash | rebase-merge | n/a
     hotfix_policy: n/a # branch-off-prod-backmerge | via-integration | none | n/a
-  policy: # how strictly protected branches are guarded (set by Strategy Setup Q4; defaults are safe)
-    direct_push_to_protected: confirm # forbidden | confirm | allowed. Ships `confirm` because meta.strategy_source is `inherited`: until Strategy Setup runs, nobody has authorized a direct push here.
+  policy:
+    # how strictly protected branches are guarded (set by Strategy Setup Q4; defaults are safe)
+    direct_push_to_protected: allowed # forbidden | confirm | allowed. Ships `confirm` because meta.strategy_source is `inherited`: until Strategy Setup runs, nobody has authorized a direct push here.
     admin_bypass: false # true only when the push credential is on the host ruleset's bypass list. While false, a "Bypassed rule violations" line from the remote is a real finding, not noise.
-    require_pr_reviews: 1 # required approving reviews on a protected branch. Reconcile against the host with `bun run git:policy verify`.
+    require_pr_reviews: 0 # required approving reviews on a protected branch. Reconcile against the host with `bun run git:policy verify`.
     # Host divergences that are ACCEPTED, not drift. Each `field` names a `git:policy verify`
     # finding verbatim (`<branch>.<policy_field>`); verify moves matching findings from DRIFT
     # to ACCEPTED (exit 0) and warns when an entry no longer matches anything (stale entry).
@@ -144,13 +149,13 @@ git_strategy:
     naming_without_key: '{prefix}/{kebab-slug}'
   meta:
     setup_version: 1
-    created: null # YYYY-MM-DD stamped by Strategy Setup
-    policy_verified: null # YYYY-MM-DD of the last `bun run git:policy verify`. null = never reconciled against the host
-    policy_source: declared # verified | accepted | declared. `verified` = host matches the yaml exactly; `accepted` = every divergence is formally listed in policy.accepted_divergences (stamped by `git:policy verify --stamp`); `declared` = never reconciled, or an unaccepted drift is open.
+    created: 2026-11-19 # YYYY-MM-DD stamped by Strategy Setup
+    policy_verified: 2026-11-19 # YYYY-MM-DD of the last `bun run git:policy verify`. null = never reconciled against the host
+    policy_source: chosen # verified | accepted | declared. `verified` = host matches the yaml exactly; `accepted` = every divergence is formally listed in policy.accepted_divergences (stamped by `git:policy verify --stamp`); `declared` = never reconciled, or an unaccepted drift is open.
     # Did anyone actually CHOOSE this strategy, or is it just the shipped default?
     # `strategy:` above is never null, so its value alone cannot answer that. Strategy
     # Setup flips this to `chosen` when the questionnaire actually runs.
-    strategy_source: inherited # inherited | chosen
+    strategy_source: chosen # inherited | chosen
 
 # WHO decides what, when a question has no settled answer. Read by every skill that
 # routes a decision, via agentic-dev-core/references/decision-protocol.md §5.1.
@@ -160,7 +165,7 @@ git_strategy:
 # subagent. Categories 2-4 (novel security posture, irreversible actions, anything the
 # operator reserved) still escalate under BOTH settings.
 decision_authority:
-  product: escalate # escalate | decide. See decision-protocol.md §5.1 before changing.
+  product: decide # escalate | decide. See decision-protocol.md §5.1 before changing.
 
 # Scheduled / unattended delivery runs. Read by the `autonomous-delivery` skill at
 # Phase 0 — that skill ships with the boilerplate, so the slot ships with it too.
@@ -194,7 +199,7 @@ autonomous_delivery:
 # A missing block degrades, it does not break: cap 1, the harness defaults, and
 # no orchestrator named. Full semantics: .agents/README.md -> "orchestration".
 orchestration:
-  max_workers: 3 # concurrent workers per round (merge + staging deploy stay serialized through the conductor)
+  max_workers: 4 # concurrent workers per round (merge + staging deploy stay serialized through the conductor)
   default_agent: claude # claude | codex | opencode | pi
   # The WORKER model: the full provider model id, never an alias (an alias moves
   # on its own between rounds: gotcha G29). The name stays `default_model` for
@@ -227,7 +232,8 @@ orchestration:
   # when it picks a model and effort for a tier. Empty = the tier defaults above.
   # Entry shape: {topics: [security, migration], tier: worker, model: <full id>, effort: max}
   # (tier: worker | conductor | subagent). A list, read by path, not a {{VAR}}.
-  model_overrides: # e.g. [{topics: [security, migration], tier: worker, model: claude-opus-5-5, effort: max}]
+  model_overrides:
+    # e.g. [{topics: [security, migration], tier: worker, model: claude-opus-5-5, effort: max}]
     - topics: [security, auth, migration, rollback, architecture]
       tier: worker
       model: claude-opus-5-5
@@ -314,7 +320,7 @@ external_consumers:
 # For explicit cross-env references use {{environments.<env>.<var>}} (e.g. {{environments.local.web_url}}).
 environments:
   local:
-    web_url: null # TODO: fill per project — Frontend URL for local env (e.g. http://localhost:3000)
+    web_url: http://localhost:3000 # TODO: fill per project — Frontend URL for local env (e.g. http://localhost:3000)
     api_url: null # TODO: fill per project — API base URL for local env (e.g. http://localhost:3000/api)
     db_project_ref: null # TODO: fill per project — Supabase project ref for local (the 20-character id in your Supabase dashboard URL: supabase.com/dashboard/project/<ref>)
   staging:

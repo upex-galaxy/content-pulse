@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "skill": "jitso",
+  "jitso_version": "v0.1.1",
+  "content_sha256": "7a1cf54344f42e5caa42030c975c66e4ef787fba58e8b7c710a1c39c68076965",
+  "files": {
+    "SKILL.md": "842c73dc8e888d4646b80ee1148ac3402470021217f6d7721e06d374bb41bb12",
+    "references/README.md": "2b2578edc23dfad94759bdd42b538745d1a77df8ce386145154c2e5603c0eec3",
+    "references/briefs.md": "6dccdd7b99ed3340e713d5eaaebb21dfc20d30eb418804979f5f578beb2648e9",
+    "references/builds.md": "d34155bc896a0dd24dd4cfac58cbd302323121b144d1df6491384f95a5cb4460",
+    "references/card.md": "4566088ca9978f1400bd8ca080e17ba28d8c53b01ddf0e94f84af74829686256",
+    "references/launching.md": "8592638dfa759a18838a5aacbcc1d8da061a0f5074a7bfa1772581c94c60408d",
+    "references/lifecycle.md": "246dbc64e2e4ab058395e1763b93a72056a75dbf0b2d152ca4186be10c9e95c5",
+    "references/troubleshooting.md": "e767a6b6d0da940f52fd38f4af8ad81b27545c5aba1b75047ed258bf3a3af345"
+  }
+}

@@ -1,0 +1,17 @@
+id: cp-foundation
+version: 1
+status: approved
+role: worker
+type: product-foundation
+work_kind: product-definition
+description: Defines the content-pulse product before code with project-foundation and design-system. Writes the PRD, a lite SRS, the glossary, DESIGN.md, the local backlog with Gherkin acceptance criteria and the dev roadmap. Writes no app code.
+harness: claude
+model: claude-opus-5-5
+effort: high
+mode_default: fleet
+agents_md: full
+route_scope: [critical-rules, project, context-map, project-variables]
+skills_first: [project-foundation, design-system, agentic-dev-core]
+subagents: [cp-explorer]
+mcp: [context7]
+requires: [module]

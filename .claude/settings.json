@@ -99,7 +99,9 @@
       "Bash(varlock printenv*)",
       "Bash(varlock reveal*)",
       "Bash(bunx varlock printenv*)",
-      "Bash(bunx varlock reveal*)"
+      "Bash(bunx varlock reveal*)",
+      "AskUserQuestion",
+      "EnterPlanMode"
     ],
     "ask": []
   },
@@ -155,6 +157,46 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/personality-reinject.mjs\"",
             "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/deny-human-questions.mjs\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jitso hook guard"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*orca.*__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jitso hook guard"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jitso hook guard"
           }
         ]
       }

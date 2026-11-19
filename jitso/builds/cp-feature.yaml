@@ -1,0 +1,23 @@
+id: cp-feature
+version: 1
+status: approved
+role: worker
+type: feature-developer
+work_kind: story-delivery
+description: Delivers one content-pulse module end to end with sprint-development and unit-testing, from its local story files, inside its own worktree and branch. Stops at a committed branch with green gates. Never pushes, merges or adds a dependency.
+harness: claude
+model: claude-sonnet-5-5
+effort: medium
+mode_default: fleet
+agents_md: full
+route_scope: [critical-rules, project, code-quickref, git, ticket-work]
+skills_first:
+  - sprint-development
+  - unit-testing
+  - git-flow-master
+  - frontend-design
+  - shadcn
+  - tailwind-css-patterns
+subagents: [cp-explorer, cp-verifier]
+mcp: [context7]
+requires: [module]

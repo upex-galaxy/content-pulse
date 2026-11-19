@@ -1,0 +1,17 @@
+id: cp-qa-perf
+version: 1
+status: approved
+role: worker
+type: qa-performance
+work_kind: verification
+description: Verifies content-pulse against its definition of done. Route smoke on the production build, browser evidence when playwright-cli exists, accessibility basics, the performance budget, the no-external-request rule, and a benchmark script. Writes tests, scripts and its QA report only.
+harness: claude
+model: claude-sonnet-5-5
+effort: high
+mode_default: fleet
+agents_md: full
+route_scope: [critical-rules, project, code-quickref]
+skills_first: [sprint-development, unit-testing, frontend-design, shadcn, tailwind-css-patterns]
+subagents: [cp-explorer, cp-verifier]
+mcp: [context7]
+requires: [module]
