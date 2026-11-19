@@ -9,7 +9,8 @@
         "alertReadStore",
         "alertRulesStore",
         "markAllRead",
-        "setAlertRead"
+        "setAlertRead",
+        "useAlertFeed"
       ]
     },
     {
