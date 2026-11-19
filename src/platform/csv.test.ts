@@ -24,6 +24,11 @@ describe('escapeCsvField', () => {
     expect(escapeCsvField('@cmd')).toBe('\'@cmd');
   });
 
+  it('prefixes text that starts with a tab or a carriage return', () => {
+    expect(escapeCsvField('\t=1+1')).toBe('\'\t=1+1');
+    expect(escapeCsvField('\r=1+1')).toBe('"\'\r\n=1+1"');
+  });
+
   it('quotes a prefixed formula that also holds a comma', () => {
     expect(escapeCsvField('=A1,B1')).toBe('"\'=A1,B1"');
   });

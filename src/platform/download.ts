@@ -7,7 +7,7 @@ export function downloadFile(file: { name: string, content: string, type: string
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 const BOM = String.fromCharCode(0xFEFF);
