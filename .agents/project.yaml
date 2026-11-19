@@ -60,10 +60,10 @@ stack:
     icons: lucide # lucide | other | none
   hosting: none # vercel | netlify | other | none
   ci: none # github-actions | gitlab | other | none
-  test_runner: null # vitest | jest | bun | playwright | other | none; null = not chosen yet (/unit-testing picks one)
+  test_runner: bun # vitest | jest | bun | playwright | other | none; null = not chosen yet (/unit-testing picks one)
   conventions:
     import_alias: '@/' # path alias the app's tsconfig declares for its source root; null = none
-    testid_style: null # the app's existing test-id attribute and case (e.g. data-testid kebab-case); null = not established. Skills never rename an existing test id
+    testid_style: data-testid kebab-case # the app's existing test-id attribute and case (e.g. data-testid kebab-case); null = not established. Skills never rename an existing test id
     features_root: src/features # GUARD features folder (rule R4: scripts/guard-manifest.ts lists one feature per folder in it), relative to app_root; null = src/features
 
 issue_tracker:
