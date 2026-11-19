@@ -1,5 +1,4 @@
-import { DATASET_WINDOW } from '@adapters/mock-data/constants';
-import { selectAudience, selectMetricSeries } from '@adapters/mock-data/selectors';
+import { DATASET_WINDOW, selectAudience, selectMetricSeries } from '@adapters/mock-data';
 import { addDays } from '@platform/dates';
 import { PLATFORM_IDS } from '@platform/platforms';
 import { describe, expect, it } from 'bun:test';
