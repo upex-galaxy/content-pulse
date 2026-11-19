@@ -19,4 +19,13 @@ import antfu from '@antfu/eslint-config';
 
 import { BASE_ESLINT_OPTIONS, CLI_IMPORT_CLOSURE, GUARD_RULES, GUARD_SHAPE } from './eslint.config.base.js';
 
-export default antfu({ ...BASE_ESLINT_OPTIONS }, CLI_IMPORT_CLOSURE, GUARD_RULES, GUARD_SHAPE);
+export default antfu(
+  {
+    ...BASE_ESLINT_OPTIONS,
+    react: true,
+    ignores: [...BASE_ESLINT_OPTIONS.ignores, '.next/**', 'next-env.d.ts'],
+  },
+  CLI_IMPORT_CLOSURE,
+  GUARD_RULES,
+  GUARD_SHAPE,
+);
