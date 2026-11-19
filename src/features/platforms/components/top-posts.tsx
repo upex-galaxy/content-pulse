@@ -4,15 +4,23 @@ import type { DateRange } from '@platform/filter';
 import type { PlatformId } from '@platform/platforms';
 
 import { postTotals, selectTopPosts } from '@adapters/mock-data';
+import { csvFileName } from '@platform/csv';
 import { formatCount, formatDate } from '@platform/format';
 import { EmptyState, useFormatOptions } from '@platform/kit';
+import { ExportCsvButton } from '@platform/kit/export-csv-button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@platform/ui/card';
 import Link from 'next/link';
 import { useMemo } from 'react';
 
+import { PLATFORM_TOP_POSTS_CSV_COLUMNS } from '../top-posts-csv';
+
 export function TopPosts({ platform, range }: { platform: PlatformId, range: DateRange }) {
   const format = useFormatOptions();
   const posts = useMemo(() => selectTopPosts({ range, platforms: [platform], limit: 5 }), [platform, range]);
+  const rows = useMemo(() => posts.map((post) => {
+    const totals = postTotals(post.id);
+    return { post, engagements: totals ? totals.likes + totals.comments + totals.shares + totals.saves : 0 };
+  }), [posts]);
   return (
     <Card data-testid="top-posts">
       <CardHeader>
@@ -20,6 +28,7 @@ export function TopPosts({ platform, range }: { platform: PlatformId, range: Dat
           <CardTitle>Top posts</CardTitle>
           <CardDescription>Most engaging posts in the selected range</CardDescription>
         </div>
+        <ExportCsvButton rows={rows} columns={PLATFORM_TOP_POSTS_CSV_COLUMNS} fileName={csvFileName({ view: `${platform}-top-posts`, from: range.from, to: range.to })} />
       </CardHeader>
       <CardContent>
         {posts.length === 0

@@ -7,7 +7,7 @@ export interface CsvColumn<T> {
 
 const CRLF = '\r\n';
 const NEEDS_QUOTES = /[",\r\n]/;
-const FORMULA_START = /^[=+\-@]/;
+const FORMULA_START = /^[=+\-@\t\r]/;
 
 export function escapeCsvField(value: CsvValue): string {
   if (value === null || value === undefined) {
@@ -19,10 +19,8 @@ export function escapeCsvField(value: CsvValue): string {
   if (typeof value === 'boolean') {
     return value ? 'true' : 'false';
   }
-  let text = value.replace(/\r\n|\r|\n/g, CRLF);
-  if (FORMULA_START.test(text)) {
-    text = `'${text}`;
-  }
+  const guarded = FORMULA_START.test(value) ? `'${value}` : value;
+  const text = guarded.replace(/\r\n|\r|\n/g, CRLF);
   return NEEDS_QUOTES.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
