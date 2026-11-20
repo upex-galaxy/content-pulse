@@ -1,6 +1,6 @@
 # Skill Registry (auto-generated)
 
-> Generated: `2026-11-19T10:01:55.078Z`
+> Generated: `2026-11-20T17:29:11.763Z`
 > Generator: `bun scripts/build-skill-registry.ts`
 > Protocol: `.agents/skills/agentic-dev-core/references/skill-resolver.md`
 
@@ -8,7 +8,7 @@ This file is the per-session compact-rules cache for the Skill Resolver protocol
 The orchestrator copies one or more `## Skill: <slug>` blocks below into every subagent briefing under `## Project Standards (auto-resolved)`.
 Subagents trust those compact rules and only read the full SKILL.md when explicitly instructed.
 
-Skills indexed: 44
+Skills indexed: 43
 
 ---
 ## Skill: accessibility
@@ -443,29 +443,6 @@ Skills indexed: 44
 **Read full SKILL.md when**: the mode is ambiguous, a dry-run diff or migration audit looks wrong, or you need the selected reference's step-by-step phases and verification list.
 
 > Source: `.agents/skills/jira-administration/SKILL.md` · phase: `unknown` · kind: `workflow` · extraction strategy: A
-
----
-
-## Skill: jitso
-
-**Purpose**: Use when launching, delegating to or supervising another agent session (a worker, conductor or subagent) in a project that has jitso/jits...
-
-**Compact Rules**:
-- See what exists: `jitso build list` (launchable builds, with what each `requires`).
-- Write a brief to `.jitso/briefs/<name>.md` (the launcher reads briefs only from that folder). Rules and a filled example: `references/briefs.md`.
-- Preview, always: `jitso launch --build <id> --brief .jitso/briefs/<name>.md --mode direct --dry-run`. It validates everything and prints the card without touching Orca.
-- Run it again without `--dry-run`. A real launch opens a paid session, so tell the human which build and brief before you do it, unless they already asked for exactly that.
-- `direct`: the worker may ask its human. The first prompt tells it to read the brief and carries the route scope.
-- `fleet`: the worker never asks the human. It sends questions and its final report to the launcher named on the card. The card sits at the top of its brief.
-- `jitso close <launch id>` saves the screen footer, writes the end event and closes that terminal.
-- `jitso reap` ends launches whose terminal is gone and lists workers no launch explains.
-- When a session ends, the SessionEnd hook writes its end event too. Details: `references/lifecycle.md`.
-- `jitso build save`, `jitso setup` and `jitso install` change what is approved or how the project is wired. The guard denies them (`--dry-run` previews are allowed). If you need one, ask the owner to run it in a terminal.
-- Hand edits of `jitso/builds/`, `jitso/jitso.yaml` or `.jitso/`.
-
-**Read full SKILL.md when**: the compact rules above are insufficient (e.g. novel scenario, debugging, or the briefing tells you to load the full skill).
-
-> Source: `.agents/skills/jitso/SKILL.md` · phase: `unknown` · kind: `workflow` · extraction strategy: B
 
 ---
 

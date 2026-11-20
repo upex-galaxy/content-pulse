@@ -171,34 +171,6 @@
             "timeout": 5
           }
         ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "jitso hook guard"
-          }
-        ]
-      },
-      {
-        "matcher": "mcp__.*orca.*__.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "jitso hook guard"
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "jitso hook guard"
-          }
-        ]
       }
     ]
   },
