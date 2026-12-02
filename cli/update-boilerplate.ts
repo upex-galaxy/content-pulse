@@ -152,6 +152,7 @@ const AGENTS_ROOT_FILES = [...AGENTS_FRAMEWORK_FILES, ...AGENTS_BOOTSTRAP_FILES]
 const CODEX_FRAMEWORK_FILES = ['hooks.json'];
 const PI_ADAPTER_FILES = ['agentic-dev.js'];
 const PI_CONFIG_FILES = ['mcp.json'];
+export const EDD_WORKFLOW_FILES = ['evidence.yml', 'evidence-push.yml', 'contract-checks.yml', 'edd-promotion.yml'];
 const CLAUDE_ROOT_CONFIG_FILES = ['settings.json'];
 // The gitignored files a Claude Code or Codex-managed worktree copies in.
 const WORKTREE_INCLUDE_FILES = ['.worktreeinclude'];
@@ -357,6 +358,7 @@ export const COMPONENTS: Component[] = [
   // Delivered once when missing, then project-owned: a project tunes its own
   // viewport, timeouts or test-id attribute, and a later sync must not undo that.
   { name: 'playwright-cli-config', type: 'file-list', paths: ['.playwright'], files: PLAYWRIGHT_CLI_CONFIG_FILES, bootstrapOnly: true },
+  { name: 'edd-workflows', type: 'file-list', paths: ['.github/workflows'], files: EDD_WORKFLOW_FILES, bootstrapOnly: true },
 ];
 
 // --- ARG PARSE ---
@@ -920,7 +922,8 @@ export async function backfillProjectYamlFromSchema(
     for (const gap of delta.gaps) {
       sink.step(`  ${gap.block}${gap.wholeBlock ? ' (bloque completo)' : ''}: ${gap.paths.join(', ')}`);
     }
-    sink.step('Modo --auto: no se modifica nada. Ejecuta el updater interactivo, o `bun run agents:schema --project`.');
+    sink.step('Modo --auto: no se modifica nada. Para insertar un bloque (insert-only, ningún valor tuyo cambia):');
+    for (const gap of delta.gaps) { sink.step(`  bun run agents:schema --project --insert ${gap.block}`); }
     return;
   }
 
@@ -952,7 +955,7 @@ export async function backfillProjectYamlFromSchema(
   }
 
   if (applied.length === 0) {
-    sink.step('Omitido. Ejecuta `bun run agents:schema --project` cuando quieras ver qué falta.');
+    sink.step('Omitido. `bun run agents:schema --project` lista lo que falta y `bun run agents:schema --project --insert <bloque>` lo inserta.');
     return;
   }
   try { fs.writeFileSync(consumerPath, current); }
@@ -1094,9 +1097,10 @@ const PBI_MIGRATION_PROMPT_PATH = path.join('.agents', 'prompts', 'pbi-cache-mig
 // back on the next sync.
 //
 // Reachability per TEMPLATE_EXCLUDES entry (only sync-reachable ones live here):
-//  - `.github/workflows/pages.yml` + `ci.yml`: no component syncs `.github`
-//    TODAY, so these are defense-in-depth — the moment a `.github` component (or
-//    a root file-list entry) appears, the guard already stands. Both workflows
+//  - `.github/workflows/pages.yml` + `ci.yml`: only `edd-workflows` syncs
+//    `.github/workflows`, by explicit file name, so these are defense-in-depth —
+//    the moment a wider `.github` component (or a root file-list entry) appears,
+//    the guard already stands. Both workflows
 //    run the boilerplate's own publishing / quality gates; a consumer defines
 //    its own CI.
 //  - `.context/master-implementation-plan.md`: REACHABLE. `.context` is a
@@ -1134,6 +1138,19 @@ const REPO_ONLY_PATHS = [
 ];
 
 // --- HOOK COMPOSITION ---
+
+export function eddWorkflowsDelivered(summary: Pick<RunSummary, 'applied'>): string[] {
+  const wanted = new Set(EDD_WORKFLOW_FILES.map(f => `.github/workflows/${f}`));
+  return summary.applied.map(a => a.entry.path).filter(p => wanted.has(p));
+}
+
+function makeEddWorkflowsHook(sink: ReportSink): (summary: RunSummary) => Promise<void> {
+  return async (summary: RunSummary): Promise<void> => {
+    for (const p of eddWorkflowsDelivered(summary)) {
+      sink.step(`EDD: delivered ${p} because it was missing; bun sync never overwrites it once it exists.`);
+    }
+  };
+}
 
 /** Run several afterApply hooks in sequence (each isolated; one failure warns, never aborts). */
 function composeHooks(
@@ -1232,7 +1249,10 @@ function migrationCommitPending(cwd: string): boolean {
   }
 }
 
-function makeAgentCompatibilityHook(sink: ReportSink): (summary: RunSummary) => Promise<void> {
+export function makeAgentCompatibilityHook(
+  sink: ReportSink,
+  root = process.cwd(),
+): (summary: RunSummary) => Promise<void> {
   return async (): Promise<void> => {
     // --adopt with the app's instructions still waiting for their composition:
     // CLAUDE.md is the app's own text, which the repair refuses by contract.
@@ -1243,17 +1263,25 @@ function makeAgentCompatibilityHook(sink: ReportSink): (summary: RunSummary) => 
       // The alias waits with them (it needs AGENTS.md): deferred, not missing,
       // so the adoption itself can be committed through the gates.
       // Only the real run's chain carries this hook, so nothing here is a dry run.
-      const marker = path.join(process.cwd(), SKILLS_ALIAS_DEFERRED_MARKER);
+      const marker = path.join(root, SKILLS_ALIAS_DEFERRED_MARKER);
       fs.mkdirSync(path.dirname(marker), { recursive: true });
       fs.writeFileSync(marker, `${new Date().toISOString()}\n`);
       runFacts.aliasDeferred = true;
       return;
     }
-    const deferSkillsAlias = runFacts.migration?.applied === true || migrationCommitPending(process.cwd());
+    const deferSkillsAlias = runFacts.migration?.applied === true || migrationCommitPending(root);
     sink.step(deferSkillsAlias
       ? 'Revisando superficies de los harnesses (el alias .claude/skills espera al commit de la migración)…'
       : 'Regenerando superficies de los harnesses (alias .claude/skills)…');
-    const repair = repairAgentSurfaces(process.cwd(), { deferSkillsAlias });
+    let repair: ReturnType<typeof repairAgentSurfaces>;
+    try { repair = repairAgentSurfaces(root, { deferSkillsAlias }); }
+    catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const check = checkAgentCompatibility(root);
+      runFacts.compat = { ...check, ok: false, errors: [message, ...check.errors] };
+      sink.step(`El alias .claude/skills no se pudo reparar: ${message.split('\n')[0]}`);
+      return;
+    }
     runFacts.compat = repair.check;
     runFacts.aliasDeferred = repair.aliasDeferred;
     runFacts.shadowingCommandsMoved = repair.shadowingCommandsMoved;
@@ -1600,10 +1628,16 @@ function makeParityHook(sink: ReportSink, priorLockSha: string, dryRun: boolean,
     }
 
     const lock = readLock(cwd);
-    const heldBack: HeldBackComponent[] = summary.componentsHeldBack.map(component => ({
-      component,
-      lockCommit: lock.perComponentCommit[component] ?? null,
-    }));
+    const heldBack: HeldBackComponent[] = summary.componentsHeldBack.map((component) => {
+      const skippedHere = summary.skipped.filter(e => e.component === component);
+      return {
+        component,
+        lockCommit: lock.perComponentCommit[component] ?? null,
+        deletions: skippedHere.filter(e => e.classification === 'deleted-upstream').map(e => e.path),
+        skipped: skippedHere.filter(e => e.classification !== 'deleted-upstream').map(e => e.path),
+        failed: summary.failed.filter(f => f.entry.component === component).map(f => f.entry.path),
+      };
+    });
     // Archived skills nudge once too: this run's (the migration result, also
     // handed to the re-exec child) plus any archive entry never reported.
     const archivedSkillsDir = path.join(cwd, MIGRATION_BACKUP_DIR, 'skills');
@@ -1637,6 +1671,7 @@ function makeParityHook(sink: ReportSink, priorLockSha: string, dryRun: boolean,
       archivedSkillsDir,
       heldBack,
       envNewKeys: runFacts.envNewKeys,
+      keptDeletions: (summary.keptDeletions ?? []).map(k => ({ path: k.path, reason: k.reason })),
       localEdits: (summary.localEditsOverwritten ?? []).map(edit => ({
         ...edit,
         backupPath: summary.backupDir ? path.join(summary.backupDir, edit.path) : null,
@@ -1863,8 +1898,17 @@ async function updateCommunitySkills(sink: ReportSink, parsed: ParsedArgs, lang:
   try {
     const { PROJECT_LEVEL_SKILLS, USER_LEVEL_SKILLS } = await import('./install.ts');
     sink.step(lang === 'en' ? 'Community skills: checking for updates' : 'Skills de la comunidad: buscando actualizaciones');
+    let declined: string[] = [];
+    try {
+      const raw = JSON.parse(fs.readFileSync(path.join(process.cwd(), '.template', 'installer.state.json'), 'utf8')) as { skills?: Record<string, string> };
+      declined = Object.entries(raw.skills ?? {}).filter(([, v]) => v === 'declined').map(([k]) => k.replace(/^community:global:/, ''));
+    }
+    catch {
+      declined = [];
+    }
     await runSkillsUpdate({
       cwd: process.cwd(),
+      declined,
       global: USER_LEVEL_SKILLS,
       project: PROJECT_LEVEL_SKILLS,
       dryRun: parsed.dryRun,
@@ -2348,6 +2392,7 @@ async function main(): Promise<void> {
             // Alias next: a Claude Code session opened right after
             // the sync must already resolve skills through `.claude/skills`.
             makeAgentCompatibilityHook(sink),
+            makeEddWorkflowsHook(sink),
             // Before the gates: `instructions:check` reads `agent-project.md`'s frontmatter.
             makeProjectInstructionsHook(sink, false),
             makeGatesHook(sink, !parsed.noGates, adoptedRepo, parsed.adopt),

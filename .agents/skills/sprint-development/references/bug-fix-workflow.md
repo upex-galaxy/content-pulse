@@ -1,6 +1,6 @@
 # Bug and defect fixing
 
-> Read a bug from Jira, reproduce it, triage it, fix it with the smallest change, verify, open the PR and document the fix in Jira.
+> Read a bug from the tracker (Jira below, GitHub and none in `## Tracker branch`), reproduce it, triage it, fix it with the smallest change, verify, open the PR and document the fix in Jira.
 
 ---
 
@@ -19,8 +19,7 @@ This workflow takes a bug reported during testing or in production and carries i
 
 Prerequisites:
 
-- The bug exists in Jira.
-- `[ISSUE_TRACKER_TOOL]` resolves (for example the Atlassian/Jira MCP).
+- On `jira`, the bug exists in Jira and `[ISSUE_TRACKER_TOOL]` resolves (for example the Atlassian/Jira MCP). On `github`, the bug is an issue and `gh auth status` is clean; on `none`, the report is in the trail (`## Tracker branch`).
 - The GitHub CLI (`gh`) is installed and authenticated.
 - Optional: `/playwright-cli` for browser reproduction (session rules in `live-ui-validation.md` §3), an API client such as Postman MCP, and Context7 MCP for library docs.
 
@@ -30,7 +29,7 @@ Each point where this workflow would wait for a person has a path for the three 
 
 | Wait point | A person is present | Supervised worker | Routine with nobody |
 | --- | --- | --- | --- |
-| Git strategy differs from the default (Git strategy section) | Ask. | The launcher answers. | Use `git_strategy` from `.agents/project.yaml`; report it as DECIDED. |
+| Git strategy differs from the default (Git strategy section) | Use `git_strategy` from `.agents/project.yaml`; no question. | Same. | Same; report it as DECIDED. |
 | Slug does not resolve, option 2 of the fallback | Ask which field maps. | The launcher answers. | Take fallback 3 (put the information in the Jira comment) and say so. |
 | Possible duplicate (Phase 1) | Offer the three options. | Send the question to the launcher. | Decide by evidence: same root cause is a duplicate, otherwise continue as a separate bug. Report DECIDED. |
 | Not reproducible, WAD or enhancement (Phases 2 and 3) | Offer the options. | Send the question to the launcher. | The delegating brief covers tracker writes for this bug; without one, record the finding in the escalation log and stop before any Jira write. |
@@ -40,6 +39,15 @@ Each point where this workflow would wait for a person has a path for the three 
 Phase 8 never waits: it runs only when the user asks for it.
 
 ---
+
+## Tracker branch
+
+The sections below that read or write Jira (Jira tools and access, Custom fields, transitions, the Jira documentation comments, the slug table) apply when `issue_tracker` resolves to `jira`, exactly as written. Otherwise the same phases run with these swaps (`SKILL.md` `## Tracker modes`):
+
+- `github`: the bug is an issue of type Bug, read with `gh issue view <n> --comments` and created or retyped through `/github-projects`. Severity is a label `severity:<critical|major|moderate|minor|trivial>` when the report or triage gives one (create it once with `gh label create`, then read the issue back). Reproduction, root cause and fix go to the trail `results.md`, plus one issue comment that links the trail and names the root cause and the fix. Card moves are the abstract statuses of `agentic-dev-core/references/artifact-lifecycle.md` §6, not Jira slugs. WAD, duplicate or enhancement is closed or retyped through `/github-projects` with a comment.
+- `none`: the trail `plan.md` holds the report and reproduction, `results.md` the root cause, fix and verification; no tracker write.
+
+Access check: Jira only on `jira`; `gh auth status` on `github`; nothing on `none`.
 
 ## Tools and access
 
@@ -53,7 +61,7 @@ The two directions use different tools.
 - `[ISSUE_TRACKER_TOOL]` `view` returns `null` for `customfield_*`, so it is never the way to read a bug custom field.
 - Writes (status transitions, documentation comments, custom fields) go through `[ISSUE_TRACKER_TOOL]`: `/acli` first, the Atlassian MCP as fallback, per `.agents/instructions/agent-tool-resolution.md` §6.
 
-Both must work before you start: the sync succeeds (when it fails on auth, log in through `[ISSUE_TRACKER_TOOL]` and re-run it) and `[ISSUE_TRACKER_TOOL]` resolves for transitions and comments. When either fails, tell the user what is missing:
+On `jira`, both must work before you start: the sync succeeds (when it fails on auth, log in through `[ISSUE_TRACKER_TOOL]` and re-run it) and `[ISSUE_TRACKER_TOOL]` resolves for transitions and comments. When either fails, tell the user what is missing:
 
 ```
 Jira access required
@@ -206,14 +214,14 @@ When a field's `.md` is a stub, the field is absent on this instance. The stub p
 
 ### 4. Git strategy
 
-The default branching pattern, which the user can override:
+The default branching pattern, which `git_strategy` in `.agents/project.yaml` overrides:
 
 | Type | Branch pattern | Target |
 | --- | --- | --- |
 | Bugfix | `fix/{ISSUE_KEY}/{short-description}` | `git_strategy.branches.integration` (the production branch when integration is null) |
 | Hotfix | `hotfix/{ISSUE_KEY}/{short-description}` | `git_strategy.branches.production` |
 
-Ask the user whether they use a different git strategy before creating the branch (see "With nobody at the keyboard" for the other two cases).
+Read `git_strategy` before creating the branch; the branch name is the agent's call and asks nobody (`.agents/skills/edd/references/human-gates.md`).
 
 ---
 
@@ -638,7 +646,9 @@ gh pr create \
   --base <production>
 ```
 
-Confirm the PR to the user:
+Step 4. After the Stage 3 review (`../SKILL.md`), attest and hand off the merge. From depth `light` a tester (never the author from `standard`) runs the contract's agentic checks and `bun run edd attest --tester <label>` (`../SKILL.md` `#### Evidence and attest`); then `/git-flow-master` pushes the attested head, runs `bun run git:policy verify --merge <base>`, merges on green per `git_strategy.policy.merge_mode` (host auto-merge where the host requires the checks, the agent's own merge where it does not) and arms the PR watcher.
+
+Report the PR:
 
 ```
 Pull Request created
@@ -649,8 +659,8 @@ URL: [PR_URL]
 Base: [integration branch, or production when integration is null]
 
 Next steps:
-1. Request code review
-2. After merge, I'll update Jira
+1. Stage 3 review, then the evidence attested at the change's depth
+2. Merge on green per merge_mode; after the merge lands, I'll update Jira
 ```
 
 ---
@@ -945,7 +955,7 @@ A hotfix applies when severity is Crítica and the environment is Production (th
 2. [ ] Implement the minimal fix
 3. [ ] Verify the fix locally
 4. [ ] Create a PR to `<production>` with the [HOTFIX] tag
-5. [ ] Request expedited review
+5. [ ] Stage 3 review, the pre-deploy checklist and rollback plan (this PR is a production delivery), and the evidence attested; the PR merges by `git_strategy.policy.merge_mode`
 6. [ ] After merge to `<production>`:
    - [ ] Verify the production deployment
    - [ ] Backport to the integration branch (`git_strategy.branches.integration`)
@@ -981,6 +991,7 @@ gh pr create --base <production> --title "fix(ISSUE_KEY): description [HOTFIX]"
 git checkout <integration>
 git pull origin <integration>
 git cherry-pick [hotfix-commit-hash]
+# Direct push to a protected branch: resolved by git_strategy.policy.direct_push_to_protected
 git push origin <integration>
 ```
 

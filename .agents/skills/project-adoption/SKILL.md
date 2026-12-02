@@ -21,7 +21,7 @@ compact_rules: |
   - The app is intact when its own `build`, `lint`, `types` and `test` exit codes after Phase 7 equal the Phase 1 baseline. Run a script that may reach a shared database or a paid API only when the questionnaire confirmed it is safe; otherwise record it as not measured.
   - Fail-closed prerequisites a live app may lack (`testing.automation_identity`, `autonomous_delivery.automation_gh_account`, a dedicated DB role) go in the plan as owed by the team. This skill never creates them.
   - An adopted app's product docs are the business maps and the glossary (OD5). Never invent a PRD or SRS: `/sprint-development` accepts the maps instead, and `/project-foundation` Discovery-only adds the dev guide and glossary.
-  - Close with the signal table, the plan marked `Status: COMPLETED` with its results block, and the hand-offs of the body table (`/project-context refresh-all` first, in a fresh session). Never chain them automatically, and propose the commit through `/git-flow-master` instead of making it silently.
+  - Close with the signal table, the plan marked `Status: COMPLETED` with its results block, and the hand-offs of the body table (`/project-context refresh-all` first, in a fresh session). Never chain them automatically, and commit the writes through `/git-flow-master`, which commits and reports.
   - GUARD on an adopted app (`agentic-dev-core/references/guard-architecture.md` §3): the app keeps its folders and maps them to layers in its own `eslint.config.js` as `settings.guard.layers`. The plan proposes that block, derived from the folders the analysis found, and the team applies it, because eslint config is on the refusal list. Lint runs at `warn` and the team fixes violations over time. Copy no example into the app: the example belongs to new projects.
   - Every gate that waits for a person has a path for a supervised worker and for a routine with nobody (the body section "With nobody at the keyboard", `agentic-dev-core/references/decision-protocol.md` §5.2).
 metadata:
@@ -79,7 +79,7 @@ The skill is project-scope, with no `<scope>` segment. Session state lives at `.
 
 Phase 0 is inline, with no subagent, so resume versus fresh is deterministic.
 
-1. Resume. When `.session/project-adoption/progress.md` exists, read its tail and the plan file, and surface the last completed phase, the plan `Status:` and the next phase. Offer resume, restart (archive `.session/project-adoption/` to `.session/.archive/<YYYY-MM-DD>-project-adoption-project-aborted/`, keep the plan file) or abort, and wait for the pick.
+1. Resume. When `.session/project-adoption/progress.md` exists, read its tail and the plan file, and report the last completed phase, the plan `Status:` and the next phase. Resume at the next phase and say in the report that earlier state was found. Restart (archive `.session/project-adoption/` to `.session/.archive/<YYYY-MM-DD>-project-adoption-project-aborted/`, keep the plan file) or abort only when the person says so.
 2. Entry gate. Read `.template/installer.lock.json`, run `git status --porcelain` and apply the gate in `compact_rules`. A failure stops with the command that fixes it.
 3. Signals. Run every signal in `references/adoption-workflow.md` §Detection signals and print the `PENDING` / `ADOPTED` table. `PENDING` rows are the work list. When every row is `ADOPTED`, report "Adoption already complete, nothing to do" with the table and stop. Mode `check` always stops here, after appending the `setup:doctor` stack section.
 

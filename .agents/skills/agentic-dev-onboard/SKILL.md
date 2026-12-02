@@ -138,9 +138,9 @@ The loop has five stages:
 | 2     | Implementation    | Write code per plan, run unit tests, lint and types, commit on the feature branch                   |
 | 3     | Code Review       | Open the PR, run review                                                                             |
 | 4     | Staging Deploy    | Deploy to the integration target (`git_strategy.branches.integration` in `.agents/project.yaml`, or a Preview under `solo-main`), verify by commit SHA, smoke-check, transition to Ready For QA |
-| 5     | Production Deploy | Gated and optional: promote to production (`git_strategy.branches.production`), deploy with a rollback plan |
+| 5     | Production Deploy | Optional: promote to production (`git_strategy.branches.production`) through the git policy, deploy with a rollback plan |
 
-The skill handles Jira transitions, branch creation, commits, the PR and the deploy. The person confirms at its gates.
+The skill handles Jira transitions, branch creation, commits, the PR, the merge and the deploy. None of them waits for a per-step OK: a push follows Critical Rule #4 and a merge follows `git_strategy.policy.merge_mode`, once the evidence passes. The person is asked only for what `.agents/skills/edd/references/human-gates.md` lists, plus the push ask under `direct_push_to_protected: confirm`.
 
 ---
 
@@ -259,7 +259,6 @@ A step that loads one of these says `Call the Skill tool with "<name>"` and stat
 | `domain-modeling` | upex-galaxy/agentic-user-skills | `.agents/skills/product-management/references/epic-creation.md` "When the epic is too big to plan" and `.agents/skills/project-foundation/SKILL.md` Phase 4 Step 6: settles the domain terms; when it is not installed the questions run inline |
 | `research` | upex-galaxy/agentic-user-skills | `.agents/skills/product-management/references/epic-creation.md` "When the epic is too big to plan": a `research` decision ticket given to a fresh subagent; when it is not installed the subagent researches inline |
 | `teach` | upex-galaxy/agentic-user-skills | User-invoked only. `/teach` is manual (`disable-model-invocation`), so no flow loads it; the tour tells a person to type it for a multi-session course |
-| `orchestration.orchestrator_skills` | the orchestration binary | `/agent-orchestration`, beside it: the vendor owns the command grammar and the user skill owns when and what; a worker loads only the `orchestration` guide |
 
 ---
 

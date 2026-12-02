@@ -65,6 +65,7 @@ stack:
     icons: lucide # lucide | other | none
   hosting: vercel # vercel | netlify | other | none
   ci: github-actions # github-actions | gitlab | other | none
+  local_build: true # true | false. false = the dev loop skips the local production build (stating why) and relies on the hosting build (e.g. Vercel)
   test_runner: null # vitest | jest | bun | playwright | other | none; null = not chosen yet (/unit-testing picks one)
   conventions:
     import_alias: '@/' # path alias the app's tsconfig declares for its source root; null = none
@@ -72,8 +73,13 @@ stack:
     features_root: src/features # GUARD features folder (rule R4: scripts/guard-manifest.ts lists one feature per folder in it), relative to app_root; null = src/features
 
 issue_tracker:
-  issue_tracker: null # TODO: fill per project — Issue tracking tool (e.g. Jira)
-  issue_tracker_cli: null # TODO: fill per project — CLI command to query tickets (e.g. acli (Jira) / gh issue (GitHub))
+  # Which tracker the dev loop drives: jira | github | none. Resolved case-insensitively
+  # by cli/lib/issue-tracker.ts; null, and any older free text (e.g. Jira Cloud), mean
+  # jira, so a project that never answered keeps the Jira path. `bun setup` asks a new
+  # project (default jira). github = GitHub Issues + a GitHub Project (the github: block
+  # below); none = no tracker, the change trail is the only record.
+  issue_tracker: null # TODO: fill per project — jira | github | none (null = jira)
+  issue_tracker_cli: null # TODO: fill per project — CLI command to query tickets (e.g. acli (Jira) / gh (GitHub))
   # SOURCE OF TRUTH for the Atlassian instance. Every jira:sync-* script resolves the
   # host from HERE first and uses .env's ATLASSIAN_URL only as a fallback (see
   # cli/lib/atlassian-instance.ts). Inverse of project_key, on purpose: the host is
@@ -82,6 +88,26 @@ issue_tracker:
   # .agents/*.json catalogs with another site's content. Keep it identical to .env's
   # ATLASSIAN_URL; when they disagree the yaml wins and the scripts print a warning.
   atlassian_url: null # TODO: fill per project — Atlassian instance base URL (e.g. https://company.atlassian.net). The acli `--site` slug is derived from this (strip `https://`); no separate ATLASSIAN_SITE variable.
+  # Used only when issue_tracker is github. Read BY PATH (`issue_tracker.github.<key>`),
+  # never as a {{VAR}}, so vars:check skips it. Cards move by Status option NAME and every
+  # move is read back; no option-id catalog is kept.
+  github:
+    project_owner: '@me' # owner of the GitHub Project: '@me' (the gh account) or an org/user login
+    project_number: null # written by `bun run github:project:bootstrap --apply`; null = no board yet
+    status_field: Status # single-select field the board groups by
+    statuses: # abstract status -> option name, in board order
+      backlog: Backlog
+      in_progress: In progress
+      in_review: In review
+      on_staging: Staging
+      released: Released
+    releases_dir: .context/releases # one committed file per release (milestone), synced by `bun run github:releases:sync`
+
+# The per-change trail (plan, results, decisions) committed under dir/<KEY>-<slug>/.
+# Read BY PATH (`trail.enabled`, `trail.dir`), never as a {{VAR}}.
+trail:
+  enabled: null # null = on for issue_tracker github or none, off for jira; true | false overrides
+  dir: .context/trail # relative to the repo root
 
 testing:
   default_env: null # TODO: fill per project — Default working environment — must match a key under `environments:` (e.g. staging)
@@ -137,7 +163,8 @@ git_strategy:
     feature_merge: n/a # merge-commit | squash | rebase-merge | n/a
     hotfix_policy: n/a # branch-off-prod-backmerge | via-integration | none | n/a
   policy: # how strictly protected branches are guarded (set by Strategy Setup Q4; defaults are safe)
-    direct_push_to_protected: confirm # forbidden | confirm | allowed. Ships `confirm` because meta.strategy_source is `inherited`: until Strategy Setup runs, nobody has authorized a direct push here.
+    direct_push_to_protected: evidence # forbidden | confirm | allowed | evidence. `evidence` pushes without asking only when the pre-push evidence gate (`bun run edd gate`) passes; on a fail there is no push and no question. `bun run git:policy` reads a missing or null value as `evidence`. The template ships `evidence`: meta.strategy_source is `inherited`, so nobody has authorized a direct push here, and under `evidence` a push lands only when the gate passes.
+    merge_mode: null # auto | human-approves | manual. auto: with 0 approvals, the agent runs `bun run git:policy verify --merge` once the PR is open and its head carries its evidence; where the host requires the checks (push forbidden) it enables GitHub auto-merge and GitHub merges once they pass (including edd/evidence), and under the shipped push evidence, where nothing on the host requires a check, the agent merges the PR itself once every contract check is green on its head. human-approves: same call, but the ruleset requires require_pr_reviews approvals first. manual: stop at PR creation, a person merges. `bun run git:policy verify` reads a missing or null value as `auto` and reports its host findings as warnings, and `bun run git:policy apply` derives it as `manual`, until the key is declared.
     admin_bypass: false # true only when the push credential is on the host ruleset's bypass list. While false, a "Bypassed rule violations" line from the remote is a real finding, not noise.
     require_pr_reviews: 1 # required approving reviews on a protected branch. Reconcile against the host with `bun run git:policy verify`.
     # Host divergences that are ACCEPTED, not drift. Each `field` names a `git:policy verify`
@@ -145,6 +172,25 @@ git_strategy:
     # to ACCEPTED (exit 0) and warns when an entry no longer matches anything (stale entry).
     # `apply` preserves the host's side for accepted fields instead of deriving its own rule.
     accepted_divergences: []
+  # OPTIONAL, absent by default. Absent means every protected branch uses policy: above, the
+  # behaviour of a project that never declared these keys. Both are gate keys, and
+  # `bun run edd check` refuses a malformed one with the key named. Declared, nothing enforces
+  # them yet: they are read only to be validated and resolved.
+  #
+  # delivery:
+  #   preset: null # a free label for the preset that filled the map (for example continuous); never read to decide anything
+  #   migrations: null # evidence | review | confirm
+  #   incidents: null # agentic | restore-only | team
+  #   notify_on: [] # release | incident
+  #
+  # branch_policy: # one entry per protected branch; a branch it does not list takes policy: above
+  #   <branch>: # must be in protected (or derived from the strategy)
+  #     direct_push_to_protected: null # forbidden | confirm | allowed | evidence; null or absent = policy.direct_push_to_protected
+  #     merge_mode: null # auto | human-approves | manual; null or absent = policy.merge_mode
+  #     require_pr_reviews: null # 0 or more; null or absent = policy.require_pr_reviews
+  #     feeds: null # the protected branch this one promotes into; the feeds links form one chain, with no cycle, ending at branches.production, which feeds nothing
+  #     promote: null # continuous | on-demand | none, only on a branch with feeds; absent = on-demand with feeds, none without
+  #     promote_method: null # merge-commit | ff-only; absent = decisions.promote_method when it is one of those, else merge-commit
   branch_prefixes:
     precedence: [feat, fix, refactor, test, docs, chore]
     naming_with_key: '{prefix}/{ISSUE-KEY}-{kebab-slug}'
@@ -244,20 +290,6 @@ orchestration:
   # falls back to the pasted-launch-line path and says NOTHING about it.
   orchestrator_name: Orca # the application the operator sees
   orchestrator_cli: orca # the binary on PATH (Linux outside a managed terminal: orca-ide)
-  # THE TWO VERBS ARE NOT INTERCHANGEABLE. `message_verb` carries every message
-  # BETWEEN sessions and is byte-intact. `terminal_verb` DRIVES a terminal
-  # (commands, CLI calls, harness slash-commands, keystrokes): it truncates a
-  # long payload silently, keeps only the TAIL, and still reports success.
-  # A supervised worker's first prompt is its task spec, never `terminal_verb`.
-  # Canon: the agent-orchestration skill's channel discipline, which names the
-  # verbs itself; these two keys stay as the profile owner's record.
-  message_verb: orca orchestration # session-to-session messages ONLY
-  terminal_verb: orca terminal # commands and keystrokes ONLY
-  # Vendor skills the orchestrator installs at USER level, loaded beside the
-  # user-level `agent-orchestration` skill, never instead of it: that skill
-  # owns WHEN and WHAT, these own the command grammar. Empty list = none
-  # installed; the skill then asks the binary for its grammar.
-  orchestrator_skills: [orca-cli, orchestration]
 
 # Files `bun sync` must keep as THIS project's own. Read by `cli/update-boilerplate.ts`
 # at the start of every run and merged into the protected watchlist (AGENTS.md,
@@ -269,6 +301,252 @@ orchestration:
 # nothing under .git. An invalid entry is reported and ignored. Empty by default.
 updater:
   protected_paths: [] # e.g. [scripts/lint-vars.ts, .agents/skills/acli/SKILL.md]
+
+# Evidence contract (EDD): what must be proven before a push or merge. Read by `bun run edd`
+# (scripts/edd.ts). `bun run git:policy` reads only the static[].id entries with `where` including
+# `ci`, as required check contexts beside `edd/evidence`. Changing this block is a gate-key edit: it takes depth standard and the record marks it (touches_gate).
+evidence:
+  # Skills whose `.agents/skills/<skill>/evidence.yaml` fragment adds checks. Fragments merge in this
+  # order, then this block's own lists; duplicates by `id` resolve to this block.
+  include: [sprint-development]
+  # Commands the gate re-runs. Each entry: {id, cmd, where}. `where` is a list of pre-push | ci.
+  static:
+    - { id: lint, cmd: bun run lint:check, where: [pre-push, ci] }
+    - { id: types, cmd: bun run types:check, where: [pre-push, ci] }
+    - { id: unit, cmd: bun run test, where: [pre-push, ci] }
+    - { id: repo-gates, cmd: bun run repo:gates, where: [ci] }
+  # Checks an agent session runs and attests. Each entry: {id, kind, tool, envs, min_depth, paths, cmd}.
+  # kind: what is produced (e.g. screenshots, exploratory, test-run, api-calls). tool: the tool that produces it.
+  # envs: environments to run against. min_depth: lowest depth that requires the check.
+  # paths: optional globs; the check is required only when the change touches one. A test-run check
+  # attests a JUnit XML or Playwright JSON report of the changed tests: at least one test, none failing.
+  # cmd: optional, the command the tester runs, so two testers run the same thing; `bun run edd plan`
+  # prints it with {out} (the check's artifact folder), {env} and {changed} (the changed test files) filled.
+  # stage: optional list of change | promote | post-deploy, where the check can be required; absent = [change].
+  agentic:
+    - id: app-screens
+      kind: screenshots
+      tool: playwright-cli
+      envs: [local]
+      min_depth: light
+      paths:
+        [
+          'app/**',
+          'src/**',
+          'components/**',
+          'lib/**',
+          'middleware.ts',
+          'supabase/migrations/**',
+          '**/*.css',
+          '**/*.scss',
+          'styles/**',
+          'DESIGN.md',
+        ]
+    - id: gate-tests
+      kind: test-run
+      tool: bun
+      envs: [local]
+      min_depth: standard
+      cmd: bun test --pass-with-no-tests ./scripts ./cli --reporter=junit --reporter-outfile={out}/junit.xml
+      paths:
+        [
+          '.github/workflows/**',
+          '.husky/**',
+          'scripts/edd.ts',
+          'scripts/lib/edd/**',
+          'scripts/git-policy.ts',
+          '.agents/edd/**',
+          'CODEOWNERS',
+          '.agents/skills/*/evidence.yaml',
+          '**/eslint.config*',
+          '*-eslint-plugin.js',
+          '**/tsconfig*.json',
+          '**/.prettierrc*',
+          '**/prettier.config.*',
+          '**/.prettierignore',
+          '**/.editorconfig',
+          '**/bunfig.toml',
+          '**/.oxlintrc*.json',
+          'supabase/migrations/**',
+          '.agents/project.yaml',
+          '**/package.json',
+          '**/package.yaml',
+        ]
+    - id: data-and-api
+      kind: api-calls
+      tool: db-mcp
+      envs: [local]
+      min_depth: deep
+    - id: changed-tests
+      kind: test-run
+      tool: bun
+      envs: [local]
+      min_depth: standard
+      cmd: bun test {changed} --reporter=junit --reporter-outfile={out}/junit.xml
+      paths: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts', '**/*.spec.tsx', 'tests/**']
+  # Proportional depth. Order: none < light < standard < deep. The agent may raise depth for a run,
+  # never lower it; lowering means editing this block, a gate-key edit the record marks.
+  depth:
+    default: none # depth for a file no rule matches
+    # Each rule: {paths: [glob], depth}. A file takes the first matching rule; the change takes the highest depth over its files.
+    rules:
+      - {
+          paths:
+            [
+              'supabase/migrations/**',
+              'middleware.ts',
+              'src/middleware.ts',
+              'app/api/auth/**',
+              'src/app/api/auth/**',
+            ],
+          depth: deep,
+        }
+      - {
+          paths:
+            [
+              '.github/workflows/**',
+              '.husky/**',
+              'scripts/edd.ts',
+              'scripts/lib/edd/**',
+              'scripts/git-policy.ts',
+              '.agents/edd/**',
+              'CODEOWNERS',
+              '.agents/skills/*/evidence.yaml',
+              '**/eslint.config*',
+              '*-eslint-plugin.js',
+              '**/tsconfig*.json',
+              '**/.prettierrc*',
+              '**/prettier.config.*',
+              '**/.prettierignore',
+              '**/.editorconfig',
+              '**/bunfig.toml',
+              '**/.oxlintrc*.json',
+            ],
+          depth: standard,
+        }
+      - { paths: ['**/*.css', '**/*.scss', 'styles/**', 'DESIGN.md'], depth: light }
+      - {
+          paths: ['**/*.md', 'docs/**', '.agents/instructions/**', '.agents/skills/**'],
+          depth: none,
+        }
+      - { paths: ['app/**', 'src/**', 'components/**', 'lib/**', 'tests/**'], depth: standard }
+  # Optional promotion block (absent: no risk tier). `bun run edd plan --promote <source> <target>` reads it:
+  # promote:
+  #   regression_at: deep         # a range at this depth or higher is critical and runs the regression
+  #   unmatched: regression       # a file no depth rule matches: regression | default
+  #   labels: [edd:regression]    # a merged PR in the range with one of these labels is critical
+  #   regression: [e2e-regression] # ids of test-run checks with stage [promote], run on the exact candidate
+  #   smoke: [prod-smoke]         # ids of checks with stage [post-deploy], run on the deployment of the merge
+  # Gate paths and gate keys: the record marks a change to them; nothing stops on them.
+  human:
+    paths: # gate paths: the record and the PR block mark a change touching any of them (touches_gate); no verdict depends on it, and a depth rule gives them standard
+      - '.github/workflows/**'
+      - '.husky/**'
+      - 'scripts/edd.ts'
+      - 'scripts/lib/edd/**'
+      - 'scripts/git-policy.ts'
+      - '.agents/edd/**'
+      - 'CODEOWNERS'
+      - '.agents/skills/*/evidence.yaml'
+      - '**/eslint.config*'
+      - '*-eslint-plugin.js'
+      - '**/tsconfig*.json'
+      - '**/.prettierrc*'
+      - '**/prettier.config.*'
+      - '**/.prettierignore'
+      - '**/.editorconfig'
+      - '**/bunfig.toml'
+      - '**/.oxlintrc*.json'
+      - 'supabase/migrations/**'
+    keys: # keys of .agents/project.yaml that are gate keys; the four git_strategy keys, evidence, git_strategy.branch_policy, git_strategy.delivery and git_strategy.decisions.promote_method are gate keys whatever this list says
+      [
+        evidence,
+        git_strategy.strategy,
+        git_strategy.branches,
+        git_strategy.protected,
+        git_strategy.policy,
+        autonomous_delivery.migrations,
+      ]
+  review:
+    bot: null # login of a review bot whose findings must be resolved before merge, or null
+    max_rounds: 2 # cap on review-bot loop rounds
+  record:
+    artifact_retention_days: 30 # days a run's artifacts are kept; pruning never deletes records
+
+# How this project scopes its gates. Absent or empty = every gate behaves exactly as
+# shipped. A malformed value fails the gate that owns the key, naming the key (hooks.scope
+# warns and runs every gate). Read directly by cli/lib/check-scope.ts and, for hooks, by
+# .husky/framework-gates.sh (not a {{VAR}} token) -> skipped by vars:check.
+# The boilerplate itself keeps the defaults.
+checks:
+  # agents:compat:check MCP parity (cli/lib/agent-compatibility-contracts.ts).
+  mcp_parity:
+    # strict: every host's MCP file is committed and compared as shipped.
+    # local-only: the canonical file (.mcp.json while Claude is in use) is per-machine
+    # and holds literal values. It must be ignored by the committed .gitignore (tracked,
+    # or ignored only by .git/info/exclude or a global rule, fails); its own runner
+    # (npx or bunx) is not compared against the pinned shape; a committed host may hold
+    # no literal credential (a secret-named env, header or other key, a token-shaped
+    # value, url userinfo, a secret or token-shaped url parameter or path segment, also
+    # behind a host written as a variable, a secret flag or a --header in args);
+    # findings name the server and the key, never the value; a
+    # header named only by AUTH, SESSION or PASS with a plain lowercase setting such as
+    # none passes. When the file is absent (CI, a fresh clone) the set and the env
+    # contract are skipped with a warning and the committed hosts are still checked on
+    # their own.
+    mode: strict # strict | local-only
+    # Hosts that reach MCP through a project launcher instead of their own copy of
+    # each server. Supported host: pi. The value is the exact argv prefix; an entry
+    # whose command plus args are that prefix plus its own server id, with no other
+    # key than type: stdio, enabled (true or false; false is warned by name) and Pi's
+    # display keys, is a relay entry: the launcher (the prefix's last element, repo-relative
+    # and tracked by git) starts the canonical entry with that entry's own values, so
+    # the pinned shape, the loader rule and the env contract are not compared for it.
+    # The canonical entry must be an enabled stdio server whose values are literal.
+    # The relay carries stdio only: a canonical HTTP server is still required in the
+    # relay host, connected at user level (ADR-0005), or recorded in unrelayed.
+    relay: {} # e.g. { pi: [bun, scripts/mcp-launch.ts] }
+    # Relay host -> canonical server ids that host cannot carry: an http server, one
+    # disabled in the canonical file, or one that takes a value from the host (${VAR}),
+    # which the launcher does not expand. Each listed id is left out of the set comparison
+    # and warned by name on every run, never silent. An id the canonical file does not
+    # declare, one the relay host declares, an enabled stdio server (relay it), or a
+    # host without a relay fails, naming the key. With the canonical file absent each
+    # id is still warned, as unverified (an unknown id fails only where .mcp.json exists).
+    # An empty list is the same as leaving the host out.
+    unrelayed: {} # e.g. { pi: [instance-n8n-mcp] }
+  # The git-hook gates (.husky/framework-gates.sh).
+  hooks:
+    # full: every commit runs types:check, vars:check and skills:check, and every push
+    # runs the whole pre-push chain, as before this key existed.
+    # staged: each of those gates runs only when the staged files (commit) or the files of
+    # the push range (from the refs git hands pre-push) touch its inputs; the tooling,
+    # .agents/, package.json, the lockfile and .gitignore count for every gate, so a
+    # content-only change (docs or app content) skips them and the hook names what it
+    # skipped. A push with no readable refs, or a git error, runs everything. The gates
+    # that already run on matching paths only are unchanged. An unknown value warns and
+    # runs everything. Read by the hook itself (block form, or one-line flow form).
+    scope: full # full | staged
+  # vars:check (scripts/lint-vars.ts).
+  vars_check:
+    # Repo-relative globs of project-owned folders that use their own {{...}} syntax
+    # (a vendored skill whose placeholders are not project variables). Inside them an
+    # UNDECLARED bare {{NAME}} is ignored and counted in one INFO line; a declared name
+    # still counts as a use, and every other reference is checked as usual. A glob
+    # that covers AGENTS.md, an instruction section, REGISTRY.md or every skill at
+    # once, or that matches no scanned file, fails the gate.
+    skip_paths: [] # e.g. [.agents/skills/<slug>/**]
+  # docs:check (scripts/lint-docs.ts).
+  docs_check:
+    # Repo-relative globs over the doc pages it scans (docs/, the root and nested
+    # READMEs, the Pages HTML): with include set, only matching pages are checked;
+    # exclude then drops pages. The agent-facing markdown (.agents/, .context/,
+    # .claude/), the skill roster, the doc contracts and the `bun run` check of
+    # AGENTS.md and the instruction sections are never scoped, and an out-of-scope
+    # page is still a valid link target. A glob that matches no page fails the gate;
+    # the result line says how many pages were out of scope.
+    include: [] # e.g. [README.md, docs/adr/**]
+    exclude: [] # e.g. [docs/todo/**, docs/marketing/**]
 
 # Where SECRET values come from. `local` (the default) = .env / .env.local.
 # A secret manager is the ADVANCED option (ADR-0011): `bun setup` writes the
@@ -311,8 +589,15 @@ external_consumers:
   - default_env # consumed implicitly by the AI variable resolver (sets active env for {{WEB_URL}} / {{API_URL}} / ...) AND by scripts/agents-setup.ts via process.env.DEFAULT_ENV in --non-interactive mode
   - permission_modes # map key of the flat `orchestration:` block, read by path (`orchestration.permission_modes.<tier>`) by the user-level agent-orchestration skill (hard rule 5, §Defaults, conductor cycle §3 readiness) — never resolved through {{VAR}} templating
   - model_overrides # list key of the flat `orchestration:` block, read by path by the user-level agent-orchestration skill (§Defaults) when the conductor picks a tier's model — never resolved through {{VAR}} templating
-  - orchestrator_skills # list key of the flat `orchestration:` block, read by the user-level agent-orchestration skill (Modes) as a list of vendor guides to load beside it — never resolved through {{VAR}} templating
+  - orchestrator_skills # retired list key of the flat `orchestration:` block: nothing reads it any more (the user-level agent-orchestration skill names its vendor guides itself); the entry stays so a project that still carries the key passes vars:check
   - design_md_path # read by `yq '.frontend.design_md_path'` inside bash code fences of .agents/skills/{design-system/references/getdesign-matcher.md, project-bootstrap/references/frontend-setup.md}
+  - include # key of the structured `evidence:` block, read directly by scripts/edd.ts (loadContract in scripts/lib/edd/contract.ts) and by scripts/git-policy.ts (required check contexts), never resolved through {{VAR}} templating
+  - static # key of the structured `evidence:` block, read directly by scripts/edd.ts (loadContract in scripts/lib/edd/contract.ts) and by scripts/git-policy.ts (required check contexts), never resolved through {{VAR}} templating
+  - agentic # key of the structured `evidence:` block, read directly by scripts/edd.ts (loadContract in scripts/lib/edd/contract.ts) and by scripts/git-policy.ts (required check contexts), never resolved through {{VAR}} templating
+  - depth # key of the structured `evidence:` block, read directly by scripts/edd.ts (loadContract in scripts/lib/edd/contract.ts) and by scripts/git-policy.ts (required check contexts), never resolved through {{VAR}} templating
+  - human # key of the structured `evidence:` block, read directly by scripts/edd.ts (loadContract in scripts/lib/edd/contract.ts) and by scripts/git-policy.ts (required check contexts), never resolved through {{VAR}} templating
+  - review # key of the structured `evidence:` block, read directly by scripts/edd.ts (loadContract in scripts/lib/edd/contract.ts) and by scripts/git-policy.ts (required check contexts), never resolved through {{VAR}} templating
+  - record # key of the structured `evidence:` block, read directly by scripts/edd.ts (loadContract in scripts/lib/edd/contract.ts) and by scripts/git-policy.ts (required check contexts), never resolved through {{VAR}} templating
 
 # Per-environment config. Add/remove environments freely (production, dev, qa, uat, etc.).
 # Each environment must define ALL three keys: web_url, api_url, db_project_ref.

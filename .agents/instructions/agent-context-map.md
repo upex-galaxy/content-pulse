@@ -33,6 +33,7 @@ When the request is a goal and not yet a skill name, pick by intent. The skill's
 | Refresh the business maps, the master plan or the dev roadmap | `/project-context` |
 | Fan work out to several sessions | `/agent-orchestration` |
 | Branch, commit, push or open a PR | `/git-flow-master` |
+| Create an issue, move a card, set up the GitHub Project or a release milestone (tracker `github`) | `/github-projects` |
 | Review someone's PR | `/pr-review-lead` |
 | Reconcile Jira Components, or repoint the Jira host | `/jira-administration` |
 | Continue in a fresh session | `/session-handoff` |
@@ -50,7 +51,7 @@ When the request is a goal and not yet a skill name, pick by intent. The skill's
 | Adopt an existing app (after the `--adopt` install) | "adopt this app", "the adoption is installed", "adoption drift check" | `/project-adoption` (`adopt`, `check`) | `.template/installer.lock.json`, `.agents/project.yaml` `stack:`, the adoption parity rows | Read + `bun run agents:setup --stack` |
 | QA testability page and credentials artifact | "create the QA guide page", "credentials for testing", "update the /qa page" | `/testability-guide` | the `/qa` page snapshot under `stack.app_root` (route per `stack.framework`), `.agents/project.yaml` `stack:`, `.mcp.json` | Read + Write + `[ISSUE_TRACKER_TOOL]` |
 | Backlog or story refinement | "create an epic", "refine the acceptance criteria" | `/product-management` | `.context/PBI/epic-tree.md`, `PRD/`, `business/domain-glossary.md` | `[ISSUE_TRACKER_TOOL]` |
-| Sprint-development ticket | "implement this story", "work on UPEX-XXX" | `/sprint-development` | `.context/PBI/epics/EPIC-*/stories/STORY-*/`, `business/domain-glossary.md`, `DESIGN.md` and `.context/design/master-design-plan.md` (UI stories: Rule 14) | `[ISSUE_TRACKER_TOOL]` + `[AUTOMATION_TOOL]` |
+| Sprint-development ticket | "implement this story", "work on UPEX-XXX" | `/sprint-development` | `.context/PBI/epics/EPIC-*/stories/STORY-*/` (jira) or `<trail.dir>/<KEY>-<slug>/` (github, none), `business/domain-glossary.md`, `DESIGN.md` and `.context/design/master-design-plan.md` (UI stories: Rule 14) | `[ISSUE_TRACKER_TOOL]` + `[AUTOMATION_TOOL]` |
 | Orchestrate several sessions (fleet of workers) | "orchestrate", "fleet", "one session per story", "parallelize the sprint", "resume the run", "talk to the worker" | `/agent-orchestration` | `.agents/project.yaml` `orchestration:` block (defaults); `agentic-dev-core/references/fleet-project-profile.md` (this repo's half); the skill loads its own references | `[ORCHESTRATION_TOOL]` (gate: binary plus reachable runtime; silent when absent) |
 | TDD slice or unit tests | "write unit tests", "TDD this function" | `/unit-testing` | the function under test, existing tests | Code edit |
 | Sync AI memory, docs drift | "sync memory", "sync docs", `sync-ai-memory` | `agentic-dev-core` reference `docs-follow-through.md` | `README.md`, `AGENTS.md`, `.context/`, `package.json` | Edit + `bun run docs:check` |
@@ -58,8 +59,10 @@ When the request is a goal and not yet a skill name, pick by intent. The skill's
 | Business map refresh | "refresh the data map", `business-*-map` | `/project-context` (`data`, `features`, `api`) | the Supabase schema, backend code, PRD, the map via `bun run context:map <skill> --list` | Read + Write |
 | Read a business map | "how is X stored", "which route does Y", "where does this story fit", "open the map" | `business-data-context`, `business-feature-context`, `business-api-context` (loaded by aspect) | `bun run context:map <skill>` (`--section <id>`, `--open` for a human) | `bun run context:map` |
 | Git or PR work | any git intent | `/git-flow-master` (loads by meaning) | `git status`, `git log` | `git` + `gh` |
+| Deliver on evidence, or wait on a PR until it merges | "push on evidence", "merge when green", "watch the PR until it merges", "does this need a person to approve" | `edd` (loads by meaning) | `.agents/project.yaml` `evidence:` and `git_strategy.policy`; the skill's `references/` | `gh` + the bundled PR watcher |
 | Browser action | "screenshot", "trace", "record" | `/playwright-cli` | - | Playwright CLI |
 | Jira operation | "Jira issue", "transition the story" | `/acli` | `.agents/jira-required.yaml`, `.agents/jira-fields.json` | CLI |
+| GitHub issue or board operation | "create an issue", "move the card", "bootstrap the project", "define a release", "which milestone" | `/github-projects` | `issue_tracker.github` in `.agents/project.yaml`, `.context/releases/` | `gh` + `bun run github:project:bootstrap`, `bun run github:releases:sync` |
 | Jira admin (components, instance move) | "sync jira components", "the Jira URL changed", "repoint jira" | `/jira-administration` (one mode per run) | `.agents/project.yaml`, `.agents/jira-required.yaml`, `.agents/jira-*.json` | `scripts/sync-jira-components.ts` + `jira:sync-*` |
 
 ### Key paths
@@ -72,6 +75,7 @@ When the request is a goal and not yet a skill name, pick by intent. The skill's
 - `.context/designs/<project-slug>/<batch-slug>/` is the screen-mockup drop zone: `BRIEF.md` (the portable design brief `/design-system` generates) plus the bundle the user exports from Claude Design or Open Design. It is distinct from `design/handoff/` at the root, which is the Path D system-token bundle that becomes DESIGN.md.
 - `.context/ADR/` holds the Architecture Decision Records, append-only. Record any important, hard-to-reverse architecture decision (auth model, error, data-access or tenancy model, framework lock-in, cross-cutting invariant) as `ADR-NNNN-<slug>.md`, and supersede instead of deleting. When to write one and the template: `.context/ADR/README.md`; how the AI detects and authors one: `.agents/skills/agentic-dev-core/references/adr-doctrine.md`. `/project-foundation` (SRS) and `/sprint-development` (Stage 1) seed them. Bug fixes, local refactors and naming tweaks do not get one.
 - `.context/reports/SPRINT-{N}-DEVELOPMENT.md` is the cross-ticket dev tracker per sprint, generated and updated by `/sprint-development` batch mode.
+- `.context/trail/<KEY>-<slug>/` (`trail.dir`) is the committed per-change trail of `/sprint-development` on the `github` and `none` trackers: `metadata.yml`, `plan.md`, `results.md`, and `decisions.json` when the owner answered a question.
 - `.context/PBI/epics/EPIC-<KEY>-<slug>/` is epic level: `epic.md` [SYNC], `feature-implementation-plan.md` and `feature-test-plan.md` [SYNC], `stories/`.
 - `.context/PBI/epics/EPIC-*/stories/STORY-<KEY>-<slug>/` is story level: `story.md` plus per-field [SYNC] files, and `context.md`, `progress.md` and `evidence/` [LOCAL].
 - `.agents/project.yaml` is the source of truth for `{{VAR}}`. Load it once per session and cache it.

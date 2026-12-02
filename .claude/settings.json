@@ -62,7 +62,8 @@
       "Skill(project-adoption)",
       "Skill(project-context)",
       "Skill(testability-guide)",
-      "Skill(vercel-cli)"
+      "Skill(vercel-cli)",
+      "Skill(github-projects)"
     ],
     "deny": [
       "Bash(rm -rf *)",

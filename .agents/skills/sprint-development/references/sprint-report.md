@@ -1,5 +1,7 @@
 # Sprint Report: Batch-Sprint Mode
 
+> **Release batch.** A sprint here is the release batch; on `github` it is the milestone and `sprint-<N>` in a session path reads `batch-<milestone-slug>`. File names keep the word `sprint`. The Jira statuses below apply on `jira`; `SKILL.md` `## Tracker modes` gives the `github` moves.
+
 This reference covers how batch-sprint mode keeps `SPRINT-{N}-DEVELOPMENT.md`: generating the file, updating it at each stage, its status state machine, stale handling, the trigger phrases that select the mode, the single-ticket boundary, and how it relates to `/product-management`.
 
 `SKILL.md` delegates here when:
@@ -200,7 +202,7 @@ If a transition is skipped (manual merge, red CI, failed deploy), append a Sessi
 
 ### Stage 5 — Production Deploy
 
-Stage 5 never runs in batch mode. A production deploy is always a per-ticket manual invocation, gated by QA green and business approval.
+Stage 5 never runs in batch mode. A production deploy is its own invocation, per ticket or per release, delivered on evidence through the git policy (`../SKILL.md` Stage 5). With a null integration branch, each ticket's PR into the production branch is its production delivery, so its Stage 5 checklist runs inside the loop, before that PR's merge.
 
 - On a successful prod deploy: **Status** `STAGING_DEPLOYED` to `PROD_DEPLOYED`, with a Session Log entry holding the deploy timestamp and the outcome of the monitoring window.
 - On rollback: **Status** to `BLOCKED`. Put a pointer to the rollback runbook entry in the row's `Blocking` field, and add a Session Log entry that summarizes the rollback decision.
@@ -275,8 +277,8 @@ The report stays a sprint-scoped artifact owned by batch mode, so a one-off invo
 
 ## Batch mode boundaries
 
-- **The loop runs Stage 1 through Stage 4 only.** After Stage 4 completes for a ticket, the orchestrator shows a per-ticket summary and the remaining queue, and waits for the user's OK before pulling the next ticket.
-- **Stage 5 is never chained in batch mode.** Production promotion is a separate, per-ticket manual invocation. Even when every ticket in the sprint is `STAGING_DEPLOYED`, prod needs an explicit dispatch per ticket.
+- **The loop runs Stage 1 through Stage 4 only.** After Stage 4 completes for a ticket, the orchestrator records a per-ticket summary and the remaining queue in the report and pulls the next unblocked ticket. A project that wants a pause between tickets declares it as a standing instruction in `.agents/instructions/agent-project.md` (the operator-reserved clause of `agentic-dev-core/references/decision-protocol.md`).
+- **Stage 5 is never chained in batch mode.** Production promotion is its own invocation, per ticket or per release. Even when every ticket in the sprint is `STAGING_DEPLOYED`, the loop never starts it.
 - **A red signal stops the loop.** If a ticket lands in `BLOCKED` mid-stage, append a Session Log entry, show the blocker to the user, and wait for instructions instead of moving to the next ticket.
 - **TDD on a function** is handed off per ticket to `/unit-testing`. Batch mode does not override TDD decisions.
 
@@ -322,5 +324,5 @@ Every wait above has a person-present path (unchanged) and these others. The rul
 | -------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Overwrite warning, stale regenerate, `tech_lead` missing | The conductor decides.                              | Regenerate (the Session Log survives), use `git config user.name` or else `unassigned`, keep a manual table row where Jira disagrees, and log each assumption in the Session Log. |
 | Ambiguous batch or single invocation                     | The conductor names the mode.                       | Take single-ticket mode, which writes nothing here, and say so in the report.                                                                                             |
-| "Wait for the user's OK" between tickets                 | The conductor holds the gate and releases the next ticket. | The delegating brief is the approval when it covers the next ticket (its cap included). Without that, stop after the finished ticket and report.                   |
+| A pause between tickets the project declared            | The conductor holds the gate and releases the next ticket. | The delegating brief is the approval when it covers the next ticket (its cap included). Without that, stop after the finished ticket and report.                   |
 | `BLOCKED` ticket or skipped transition                   | The worker reports to the conductor and stops.      | Append the Session Log entry, stop the loop and report. No outward action follows.                                                                                        |

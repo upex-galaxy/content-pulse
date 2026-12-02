@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 7,
+  "templateRepo": "upex-galaxy/agentic-dev-boilerplate",
+  "templateCommit": "aeb954e86ab212aab162523541eb572e4129485f",
+  "perComponentCommit": {
+    "agent-compatibility": "aeb954e86ab212aab162523541eb572e4129485f",
+    "agents": "aeb954e86ab212aab162523541eb572e4129485f",
+    "instructions": "aeb954e86ab212aab162523541eb572e4129485f",
+    "scripts": "aeb954e86ab212aab162523541eb572e4129485f",
+    "cli": "aeb954e86ab212aab162523541eb572e4129485f",
+    "docs": "aeb954e86ab212aab162523541eb572e4129485f",
+    "context": "aeb954e86ab212aab162523541eb572e4129485f",
+    "context-engineering": "aeb954e86ab212aab162523541eb572e4129485f",
+    "vscode": "aeb954e86ab212aab162523541eb572e4129485f",
+    "husky": "aeb954e86ab212aab162523541eb572e4129485f",
+    "tooling": "aeb954e86ab212aab162523541eb572e4129485f",
+    "env-template": "aeb954e86ab212aab162523541eb572e4129485f",
+    "env-schema": "aeb954e86ab212aab162523541eb572e4129485f",
+    "edd-workflows": "aeb954e86ab212aab162523541eb572e4129485f",
+    "pi-adapter": "aeb954e86ab212aab162523541eb572e4129485f",
+    "pi-config": "aeb954e86ab212aab162523541eb572e4129485f",
+    "codex-config": "aeb954e86ab212aab162523541eb572e4129485f",
+    "agent-root-config": "aeb954e86ab212aab162523541eb572e4129485f",
+    "worktree-include": "aeb954e86ab212aab162523541eb572e4129485f",
+    "orca-config": "aeb954e86ab212aab162523541eb572e4129485f",
+    "oxlint-config": "aeb954e86ab212aab162523541eb572e4129485f",
+    "playwright-cli-config": "aeb954e86ab212aab162523541eb572e4129485f"
+  },
+  "syncedComponents": [],
+  "ignoreFileSync": {
+    ".gitignore": {
+      "lastSyncedSha": "6e88aa2316eaaa22654611c3b89707f3bb77815e",
+      "appendedLines": [
+        ".context/trail/**",
+        "!.context/trail/*/",
+        "!.context/trail/*/metadata.yml",
+        "!.context/trail/*/plan.md",
+        "!.context/trail/*/results.md",
+        "!.context/trail/*/decisions.json"
+      ]
+    }
+  },
+  "packageJsonSync": {
+    "package.json": {
+      "scripts": {
+        "lastSyncedSha": "27e4fd1ae2331ac1f577aef6099b16c1c81f4986",
+        "appliedKeys": [
+          "edd",
+          "github:project:bootstrap",
+          "github:releases:sync",
+          "repo:gates",
+          "skills:test"
+        ]
+      },
+      "devDependencies": {
+        "lastSyncedSha": "27e4fd1ae2331ac1f577aef6099b16c1c81f4986",
+        "appliedKeys": []
+      },
+      "dependencies": {
+        "lastSyncedSha": "27e4fd1ae2331ac1f577aef6099b16c1c81f4986",
+        "appliedKeys": []
+      },
+      "lint-staged": {
+        "lastSyncedSha": "27e4fd1ae2331ac1f577aef6099b16c1c81f4986",
+        "appliedKeys": []
+      }
+    }
+  },
+  "cliVersion": "8.8",
+  "lastSyncedAt": "2026-12-02T09:42:27.209Z",
+  "variableSystemVersion": 1
+}

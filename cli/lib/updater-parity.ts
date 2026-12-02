@@ -45,6 +45,8 @@ import { compatibilityErrorGroup, HARNESS_COMMAND_DIRS, RETIRED_COMMAND_ALIAS_OV
 import { contextMapAdvice, contextMapStatuses, mapRelPath } from './context-maps.ts';
 import { HARNESS_LEVEL_MCPS } from './harness-level-mcps.ts';
 import { declaredHarnesses } from './harness-selection.ts';
+import { scriptCoversUpstream } from './hook-manager.ts';
+import { harvestSecretValues, holdsEnvValues, readSecretValues, redactAll, redactSecretText } from './ui/redaction.ts';
 import { INSTRUCTIONS_DIR, isSplitL0, legacyHeadingHome, PROJECT_INSTRUCTIONS_FILE, renamedSectionsNote } from './updater-instructions.ts';
 import { CLAUDE_SETTINGS_FILE, DECLINED_DENIES_KEY, DECLINED_HOOKS_KEY, OPENCODE_SETTINGS_FILE, opencodeDenyGap } from './updater-settings.ts';
 
@@ -135,6 +137,35 @@ export interface ParityDriftInput {
 export interface HeldBackComponent {
   component: string
   lockCommit: string | null
+  /** Upstream deletions of unedited copies left unconfirmed (`--auto`, a skipped scope or an unselected file). */
+  deletions?: string[]
+  /** Other entries skipped this run (an unselected file, a declined two-sided change). */
+  skipped?: string[]
+  /** Entries whose write failed. */
+  failed?: string[]
+}
+
+/** An upstream deletion settled by keeping the file (`RunSummary.keptDeletions`). */
+export interface KeptDeletionInput {
+  path: string
+  reason: 'answered' | 'edited'
+}
+
+function listPaths(label: string, paths: readonly string[] | undefined): string | null {
+  if (!paths || paths.length === 0) { return null; }
+  const shown = paths.slice(0, 3).join(', ');
+  return `${paths.length} ${label}: ${shown}${paths.length > 3 ? ` +${paths.length - 3} more` : ''}`;
+}
+
+/** `agent-compatibility@d6da55a (1 upstream deletion awaiting confirmation: <path>)`. */
+function describeHeldBack(h: HeldBackComponent): string {
+  const at = `${h.component}@${h.lockCommit ? h.lockCommit.slice(0, 7) : 'no lock'}`;
+  const why = [
+    listPaths('upstream deletion(s) awaiting confirmation', h.deletions),
+    listPaths('skipped', h.skipped),
+    listPaths('failed', h.failed),
+  ].filter((p): p is string => p !== null);
+  return why.length > 0 ? `${at} (${why.join('; ')})` : at;
 }
 
 export interface ParityInput {
@@ -155,6 +186,8 @@ export interface ParityInput {
   envNewKeys: string[]
   /** Project-edited synced files this run overwrote. */
   localEdits?: LocalEditInput[]
+  /** Upstream deletions settled this run by keeping the file. */
+  keptDeletions?: KeptDeletionInput[]
   /** `package.json` keys kept at the project's value while upstream differs. */
   packageJsonKept?: PackageJsonKeptInput[]
   /** Quality gates run after the apply; only failed / timed-out ones become rows. */
@@ -200,7 +233,7 @@ export interface ParityInput {
   /** Upstream's unedited copies of boilerplate-only files the run removed (`cleanupBoilerplateCopies`). */
   boilerplateCopiesRemoved?: string[]
   /** Boilerplate-only paths the project holds that the cleanup kept, with why. */
-  boilerplateCopiesKept?: { path: string, reason: 'edited' | 'protected' | 'unverified' }[]
+  boilerplateCopiesKept?: { path: string, reason: 'edited' | 'protected' | 'unverified' | 'imported', by?: string }[]
   /** Absolute backup directory of the removed copies. */
   boilerplateCleanupBackup?: string | null
   /** Protected updater files an older parent overwrote during the self-update (`repairParentOverwrites`). */
@@ -545,7 +578,21 @@ export function diffNoIndex(a: string, b: string, labels: { a: string, b: string
   };
   relabel(a, labels.a);
   relabel(b, labels.b);
-  return out;
+  const envFile = holdsEnvValues(a) || holdsEnvValues(b);
+  const values = envFile ? [a, b].flatMap(file => (fs.existsSync(file) && fs.statSync(file).isFile() ? harvestSecretValues(fs.readFileSync(file, 'utf8'), file) : [])) : [];
+  return redactAll(out, values.sort((x, y) => y.length - x.length), { envKeys: envFile });
+}
+
+function redactFindings<T extends Omit<ParityFinding, 'id'>>(findings: T[], root: string): T[] {
+  const values = readSecretValues(root);
+  const clean = (text: string | undefined): string | undefined => (text === undefined ? undefined : redactAll(text, values));
+  return findings.map(f => ({
+    ...f,
+    evidence: clean(f.evidence) ?? '',
+    ...(f.note === undefined ? {} : { note: clean(f.note) }),
+    ...(f.detail === undefined ? {} : { detail: clean(f.detail) }),
+    ...(f.diff === undefined ? {} : { diff: clean(f.diff) }),
+  }));
 }
 
 function formatStats(stats: DiffStats): string {
@@ -1619,13 +1666,26 @@ export function collectParityFindings(input: ParityInput): ParityFinding[] {
     });
   }
 
-  // 5. Components held back this run, with the lock cursor each one stays at.
+  // 5. Components held back this run, with the lock cursor each one stays at
+  //    and the entries that keep it there.
   if (input.heldBack.length > 0) {
+    const anyDeletion = input.heldBack.some(h => (h.deletions ?? []).length > 0);
     findings.push({
       surface: 'components',
       path: '.template/boilerplate.lock.json',
-      evidence: `held back: ${input.heldBack.map(h => `${h.component}@${h.lockCommit ? h.lockCommit.slice(0, 7) : 'no lock'}`).join(', ')}`,
+      evidence: `held back: ${input.heldBack.map(describeHeldBack).join('; ')}; their other files still sync, and the lock's templateCommit waits for every component${anyDeletion ? '; a deletion is settled by answering it in an interactive `bun sync` (delete or keep, either releases it) or by deleting the file' : ''}`,
       suggested: 'decide',
+      blocking: false,
+    });
+  }
+
+  // 5a. Upstream deletions settled by keeping the file: the project's now.
+  for (const kept of input.keptDeletions ?? []) {
+    findings.push({
+      surface: kept.path.startsWith('.agents/skills/') ? 'skills' : 'components',
+      path: kept.path,
+      evidence: `informational: upstream deleted this file and the project keeps it (${kept.reason === 'edited' ? 'its copy matches no upstream release: project content' : 'kept by your answer'}); later syncs no longer offer its deletion, delete it yourself if it is obsolete`,
+      suggested: 'keep project',
       blocking: false,
     });
   }
@@ -1747,13 +1807,16 @@ export function collectParityFindings(input: ParityInput): ParityFinding[] {
     // A kept test script over tests that are gone (the boilerplate's own no
     // longer travel) fails every run: that is not a preference, it blocks.
     const empty = kept.section === 'scripts' ? bunTestFindsNothing(input.root, kept.localValue) : null;
+    const covered = kept.section === 'scripts' && scriptCoversUpstream(kept.key, kept.localValue, kept.upstreamValue);
     findings.push({
       surface: 'package',
       path: kept.file,
       evidence: empty
         ? `${kept.section}.${kept.key}: project value kept, and it will exit 1: \`bun test\` finds no test file under ${empty.map(p => `\`${p}\``).join(', ')} (the boilerplate's own tests no longer travel). Take upstream's value, or add --pass-with-no-tests`
-        : `${kept.section}.${kept.key}: project value kept; upstream differs`,
-      suggested: empty ? 'take upstream' : 'decide',
+        : covered
+          ? `${kept.section}.${kept.key}: project value kept; it already runs every upstream step (a tolerant \`|| true\` or \`;\` form counts)`
+          : `${kept.section}.${kept.key}: project value kept; upstream differs`,
+      suggested: empty ? 'take upstream' : covered ? 'keep project' : 'decide',
       blocking: empty !== null,
       detail: `project (kept):\n  ${kept.localValue}\nupstream:\n  ${kept.upstreamValue}`,
     });
@@ -1779,7 +1842,9 @@ export function collectParityFindings(input: ParityInput): ParityFinding[] {
       ? `your copy differs from upstream's, so it is yours now; it may fail against newer cli code (\`bun test ${kept.path}\` is the check), delete it if you do not need it`
       : kept.reason === 'protected'
         ? 'it is protected (or the test of a protected file), so the cleanup never touches it'
-        : 'upstream\'s copy could not be read to prove it unedited, so it stays; delete it by hand if it is upstream\'s';
+        : kept.reason === 'imported'
+          ? `\`${kept.by ?? 'a kept file'}\` imports it, and removing it would break that file; delete both if you do not need them`
+          : 'upstream\'s copy could not be read to prove it unedited, so it stays; delete it by hand if it is upstream\'s';
     findings.push({
       surface: 'components',
       path: kept.path,
@@ -1916,7 +1981,7 @@ export function collectParityFindings(input: ParityInput): ParityFinding[] {
     }
   }
 
-  return findings.map((f, i) => ({ id: i + 1, ...f }));
+  return redactFindings(findings, input.root).map((f, i) => ({ id: i + 1, ...f }));
 }
 
 // ============================================================================
@@ -2004,7 +2069,7 @@ export function renderParityReport(findings: ParityFinding[], meta: ParityMeta):
  * protected file it kept, the likely cause; one for `cli/` when none was kept.
  */
 export function selfUpdateBlockedFindings(blocked: { protectedPaths: string[], error: string }): ParityFinding[] {
-  const loader = blocked.error.split('\n').find(line => line.trim() !== '') ?? 'the entry did not load';
+  const loader = redactSecretText(blocked.error.split('\n').find(line => line.trim() !== '') ?? 'the entry did not load');
   const paths = blocked.protectedPaths.length > 0 ? blocked.protectedPaths : ['cli/'];
   return paths.map((p, i) => ({
     id: i + 1,

@@ -16,7 +16,7 @@ Skills write `[TAG_TOOL]` pseudocode and this table resolves it. CLI tools come 
 
 | Tag | Domain | Primary | Fallback |
 |---|---|---|---|
-| `[ISSUE_TRACKER_TOOL]` | Jira Cloud (story, bug, epic) | `/acli` | MCP Atlassian (opt-in: see docs/mcp/) |
+| `[ISSUE_TRACKER_TOOL]` | The tracker `issue_tracker.issue_tracker` names: Jira Cloud (story, bug, epic) or GitHub Issues + Projects | `jira`: `/acli`; `github`: `/github-projects` | `jira`: MCP Atlassian (opt-in: see docs/mcp/); `github`: none |
 | `[KNOWLEDGE_BASE_TOOL]` | Confluence (knowledge base, docs) | `/acli` (Confluence subcommands) | MCP Atlassian (opt-in: see docs/mcp/) |
 | `[AUTOMATION_TOOL]` | Browser automation | `/playwright-cli` | none: the only browser path |
 | `[DB_TOOL]` | Database | capability `db`, resolved from `stack.database` (`agent-skills-and-mcps.md` §5; Supabase MCP: `execute_sql`, `list_tables`) | the database's own CLI (Supabase CLI, `psql`), only when the user chooses it after the stop |
@@ -43,13 +43,14 @@ A Bash call that names one of these binaries loads the matching skill first, thr
 | CLI | Skills to auto-load | Why |
 |---|---|---|
 | `bun` | none: Bun's own docs come from `[DOCS_TOOL]` (Context7) | Runtime and package manager. No skill wraps it; scripts are read from `package.json` (Critical Rule #10). |
-| `gh` | `/git-flow-master` | GitHub CLI and git workflow. The skill covers repo ops, PRs and `gh api` patterns. |
+| `gh` (`project`, `issue`, `label`, and `api` on projectV2, milestones or issues), only when `issue_tracker` resolves to `github` | `/github-projects` | GitHub Issues and Projects v2 on the `github` tracker: issues, the board, labels, milestones. Owns the Status option names, the move-then-read-back rule and the two bootstrap scripts. |
+| `gh` (everything else: `pr`, `repo`, `run`, `auth`, `api` on rulesets; and every `gh` call, labels on a PR included, when `issue_tracker` resolves to `jira` or `none`) | `/git-flow-master` | GitHub CLI and git workflow. The skill covers repo ops, PRs and `gh api` patterns. |
 | `supabase` | `/supabase`, `/supabase-postgres-best-practices`, `/project-bootstrap` | DB CLI, Postgres patterns and the DB scaffold flow. |
 | `vercel` | `/vercel-cli`, `/deploy-to-vercel`, `/sprint-development` | Vercel CLI cookbook (verification, env, debug, rollback), the community deploy workflow and the sprint deploy stages. |
 | `resend` | `/resend-cli` | Transactional email CLI: send, templates, domains. |
 | `acli` | `/acli` | Atlassian CLI for Jira and Confluence workflows. Owns the slug syntax and the custom-field IDs. |
 | `playwright-cli` | `/playwright-cli`, `/sprint-development` | Browser automation, used by the sprint-dev E2E checks and by standalone QA capture. |
 | `jq` | `/acli` | JSON processor the acli skill needs to parse `acli ... --json` output. |
-| `orca` | `/agent-orchestration` | Orchestration runtime CLI. The user-level skill holds when and what; the vendor guides in `orchestration.orchestrator_skills` load beside it (a worker loads only `orchestration`), and the deep topics stay served by the binary and are never copied into the repo. This repo's half: `agentic-dev-core/references/fleet-project-profile.md`. Not installed: run `bun setup`. |
+| `orca` | `/agent-orchestration` | Orchestration runtime CLI. The user-level skill holds when and what; the vendor guides load beside it (a worker loads only `orchestration`), and the deep topics stay served by the binary and are never copied into the repo. This repo's half: `agentic-dev-core/references/fleet-project-profile.md`. Not installed: run `bun setup`. |
 
 The MCP side follows the same rule. A database MCP mutation (capability `db`: a schema, RLS, function or migration change through `apply_migration` or `execute_sql`, on Supabase or the same Postgres family) loads `/supabase` and `/supabase-postgres-best-practices` first, exactly like the `supabase` binary row. The work goes through the MCP, so the binary row alone never fires. How the change is made (history read first, DDL only through `apply_migration`, verified at the destination, an ADR when significant) is in `agentic-dev-core/references/db-change-doctrine.md`. Read-only checks (`list_tables`, a `SELECT`) do not need it. When the skill is not installed, say so once, point at the install path and continue (`agentic-dev-core/references/skill-composition-strategy.md` §3.5).

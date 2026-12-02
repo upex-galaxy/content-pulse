@@ -209,3 +209,12 @@ dbhub.local.toml
 
 # JITSO local state (registry, launches, drafts)
 /.jitso/
+
+# ===== Synced from boilerplate v8.8 =====
+# ----- 2026-12-02 (sync) -----
+.context/trail/**
+!.context/trail/*/
+!.context/trail/*/metadata.yml
+!.context/trail/*/plan.md
+!.context/trail/*/results.md
+!.context/trail/*/decisions.json

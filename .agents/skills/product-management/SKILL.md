@@ -49,6 +49,8 @@ model_preferences:
 
 # Product Management
 
+> **Tracker note.** This skill manages a Jira backlog and runs when `issue_tracker` resolves to `jira`. On `github`, issues, the board and releases belong to `/github-projects`.
+
 This skill carries the product management lifecycle: a fresh PRD becomes the initial Jira backlog, new features arrive one at a time, epics get a structure, and each story is refined until it is ready for development. Unlike `/project-foundation`, which runs once, this is ongoing work, so invoke it again whenever backlog work comes up.
 
 ## Tool abstraction
@@ -164,7 +166,7 @@ Before dispatching a subagent or starting workflow A, B or C, run the resume con
 
 1. Resolve `<scope>`: `seed` for workflow A, the kebab-case epic identifier from the user's input for B and C.
 2. Look for `.session/product-management/<scope>/progress.md`. When it does not exist, go to Phase 1.
-3. When it exists, read `plan.md` in full and the last three phase entries of `progress.md`. Show the user the plan's Goal (one sentence), the last completed phase with its timestamp, the next planned phase and any blocking notes. Then offer **resume**, **restart** (archive the directory to `.session/.archive/<YYYY-MM-DD>-product-management-<scope>-aborted/`) or **abort**, and wait. The "Without a person present" part of that section says who answers when nobody is there.
+3. When it exists, read `plan.md` in full and the last three phase entries of `progress.md`. Report the plan's Goal (one sentence), the last completed phase with its timestamp, the next planned phase and any blocking notes. Then **resume** at the next planned phase and say in the report that earlier state was found. **Restart** (archive the directory to `.session/.archive/<YYYY-MM-DD>-product-management-<scope>-aborted/`) or **abort** only when the person says so.
 
 Phase 0 is inline, with no subagent dispatch.
 

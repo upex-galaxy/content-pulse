@@ -43,7 +43,7 @@ ONE-TIME FOUNDATION    →    CONTINUOUS MANAGEMENT    →    PER-STORY IMPLEMEN
 | **Foundation** (one-time per product)                  | `project-foundation` → `design-system` → `project-bootstrap`        | `.context/business/`, `.context/PRD/`, `.context/SRS/`, `DESIGN.md`, scaffolded backend + frontend                                                        |
 | **Testability bridge** (one-time + idempotent re-runs) | `testability-guide`                                                 | In-app `/qa` page ("Software Testability Guide for QA") + tool-agnostic credentials artifact (Jira Epic / Confluence / Notion / MCP / CLI / manual paste) |
 | **Management** (continuous)                            | `product-management`                                                | Jira backlog (epics + stories), refined ACs in Gherkin, edge-case enumeration, sprint snapshots                                                           |
-| **Implementation** (per story)                         | `sprint-development` (+ optional `unit-testing`, `git-flow-master`) | `implementation-plan.md`, code on a feature branch, PR, code review, merged and deployed to staging                                                       |
+| **Implementation** (per story)                         | `sprint-development` (+ optional `unit-testing`, `git-flow-master`) | `implementation-plan.md` (Jira) or the trail `plan.md`/`results.md` (GitHub, no tracker), code on a feature branch, PR, code review, merged and deployed to staging                                                       |
 | **Autonomous delivery** (scheduled / unattended runs)  | `autonomous-delivery` (wraps the pipeline skills)                   | Audit of real state (git is truth, the tracker is a hint), selection of genuinely unblocked work, dispatch to the owning pipeline skill, run report       |
 
 Every phase is powered by an AI skill, every skill operates with at least one human-in-the-loop checkpoint, and every artefact produced is traceable from the original Jira ticket back to the source PRD requirement that motivated it.
@@ -68,11 +68,11 @@ That works until it doesn't. The moment the product handles **real money**, **re
 
 The goal of this boilerplate is therefore not to "add some AI to a project," but to install — end-to-end — the **infrastructure, knowledge layer, and workflows** that make agentic development engineering possible at all. A team that adopts this repository gets, on day one:
 
-- A three-tier pipeline (foundation → management → implementation) owned by AI skills, with human checkpoints between stages.
+- A three-tier pipeline (foundation → management → implementation) owned by AI skills, which run stage to stage and report what they decided; a person is asked only for product behaviour, a new security posture and an irreversible or outward action.
 - A structured context layer (`.context/`) the AI reads before it acts.
 - A spec-first artefact chain (Constitution → PRD → SRS → story AC → implementation plan) that every change walks before code is written.
 - A backlog seeded from the PRD with INVEST-validated stories and Gherkin acceptance criteria.
-- A per-story dev loop that drives Jira state transitions, plans before it codes, reviews before it merges, and never deploys to production without a human gate.
+- A per-story dev loop that drives the tracker's state (Jira transitions or GitHub Project cards), plans before it codes, reviews before it merges, and promotes to production through the same evidence gate, with a rollback plan ready.
 - Persistent memory (`engram`) that survives sessions and compactions, plus a gitignored `.context/PBI/` cache — hydrated from Jira on demand (`bun run context:hydrate`) — for anything `engram` should not have to hold in full.
 
 The rest of this document describes the engineering reasoning behind those choices and the hooks for extending them.
@@ -194,7 +194,7 @@ The practice is organised in three conceptual tiers:
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │                       DEVELOPER (Human)                             │
-│         Makes decisions · Reviews AI output · Approves merges       │
+│   Decides product behaviour · Reads the evidence · Approves (opt-in)│
 └────────────────────────────────┬────────────────────────────────────┘
                                  │
 ┌────────────────────────────────┴────────────────────────────────────┐
@@ -231,7 +231,7 @@ The practice is organised in three conceptual tiers:
 
 ### Top tier — the Developer
 
-The human sits on top. The AI never ships anything on its own. Every stage has a checkpoint where a developer reviews, approves, modifies, or rejects the AI's work. Production deploys are _always_ human-gated.
+The human sits on top. The AI delivers through the evidence gate: commit, push and merge happen without a person's OK once the evidence passes (`.agents/skills/edd/SKILL.md`), and the developer reads that evidence and decides what the product should do. What still stops for a person is the closed list in `.agents/skills/edd/references/human-gates.md`. Production deploys follow the same git policy, with the pre-deploy checklist and a rollback plan as their evidence, unless the project reserves a person's release OK.
 
 ### Middle tier — the AI skills
 
@@ -257,7 +257,7 @@ All skills share the **Knowledge Layer** (the `.context/` directory and the engr
 - **Issue tracker** — Jira (Stories, Bugs, Epics) accessed via the `acli` skill (official Atlassian CLI). Drives the `Ready For Dev → In Progress → In Review → Ready For QA` state machine.
 - **`[DB_TOOL]`** — the Supabase database, accessed through the Supabase MCP. Used for schema exploration, migrations, type generation, and Discovery.
 - **`[API_TOOL]`** — the OpenAPI spec, generated by `bun run api:sync`. Used for contract verification and type generation in the frontend.
-- **CI / CD** — Vercel for deploys, GitHub Actions for lint/types/tests on PRs. Which merge triggers the staging deploy depends on the branching strategy in `.agents/project.yaml` → `git_strategy` (the shipped default, `solo-main`, has no `staging` branch); production deploys are human-gated.
+- **CI / CD** — Vercel for deploys, GitHub Actions for lint/types/tests on PRs. Which merge triggers the staging deploy depends on the branching strategy in `.agents/project.yaml` → `git_strategy` (the shipped default, `solo-main`, has no `staging` branch); production deploys follow the same git policy, with a rollback plan ready.
 
 The `[TAG_TOOL]` brackets are not decorative. Every skill in this repo writes tool calls in `[TAG_TOOL]` pseudocode, which resolves against the **Tool Resolution** table in `AGENTS.md`. Swap the row, swap the backend — no skill edits required.
 
@@ -485,21 +485,22 @@ This is the most important architectural decision in the practice, and the one m
   │ PLANNING │  👤     │   IMPL   │  👤     │  REVIEW  │   👤
   └──────────┘         └──────────┘         └──────────┘
 
-  ● = Human checkpoint. The developer reviews, approves, modifies, or vetoes.
-      Nothing proceeds without review.
+  ● = Report point. The stage summary lands in the report and the run goes on.
+      A project that wants a person to approve at a point declares that stop in
+      `.agents/instructions/agent-project.md`.
 ```
 
 ### Three guarantees
 
 1. **Every subagent reports back.** No silent work. The orchestrator presents a structured summary at the end of each stage.
-2. **The human can stop, redirect, or modify at any checkpoint.** Veto at any gate forces the skill to replan.
+2. **The human can stop, redirect, or modify at any report point.** A veto forces the skill to replan.
 3. **Full transcript is logged.** Every decision, every dispatch, every output is auditable after the fact.
 
 ### Why the checkpoints exist
 
 AI makes mistakes — misreading an AC, picking the wrong abstraction, breaking an unrelated test. Catching those mistakes **between stages** prevents them from cascading. A wrong decision in Planning that reaches Implementation produces broken code. Caught at the Planning gate, it is a two-minute correction.
 
-This is what gives the practice AI **speed** without losing human **judgment**. The skill does the mechanical work; the engineer does the deciding.
+The default is continuous delivery: the Stage 1 plan, the resume of interrupted work and the move to the next ticket of a batch do not wait for a person. The review that stays is the closed list in `.agents/skills/edd/references/human-gates.md`, plus any stop a project declares. This is what gives the practice AI **speed** without losing human **judgment**. The skill does the mechanical work; the engineer does the deciding.
 
 ### Delegation rules
 
@@ -552,7 +553,7 @@ Workflow skills carry an advisory `model_preferences` block that maps broad phas
 
 ## 9. Quality Gates: Lint, Types, Tests, Review, Deploy
 
-Every change merged to the base branch your `git_strategy` names (and especially every change promoted to `main`) passes through the same gate. There is no "I think it's fine" shipping decision — the verdict is data-driven, owned by `/sprint-development`'s Stage 3 and Stage 4 dispatchers, and enforced by CI.
+Every change merged to the base branch your `git_strategy` names (and especially every change promoted to `main`) passes through the same gate. There is no "I think it's fine" shipping decision — the verdict is data-driven, owned by `/sprint-development`'s Stage 3 and Stage 4 dispatchers, and enforced twice: `bun run edd gate` before a push and the `edd/evidence` check in CI. The gate catches mistakes and drift, not a deliberately forged check.
 
 ### The five gates
 
@@ -562,8 +563,8 @@ Every change merged to the base branch your `git_strategy` names (and especially
 └──────────┘   └──────────┘   └──────────┘   └──────────┘   └──────────┘
    ESLint        tsc           Unit tests      Reviewer       Vercel +
    Prettier      --noEmit                      subagent +     migrations
-                                               human          (gated for
-                                                              prod)
+                                               human          (prod via
+                                                              git policy)
 ```
 
 | Gate   | Command                                  | Owner               | Behavior on red                              |
@@ -572,7 +573,7 @@ Every change merged to the base branch your `git_strategy` names (and especially
 | Types  | `bun run types:check`                    | Stage 2 verifier #2 | Surface to impl subagent for fix loop        |
 | Tests  | `bun run test`                           | Stage 2 verifier #3 | Surface to impl subagent for fix loop        |
 | Review | Reviewer subagent + developer            | Stage 3             | Fix-and-iterate, max 2 loops, then escalate  |
-| Deploy | Vercel + Supabase migrations             | Stage 4 + Stage 5   | Rollback playbook ready; prod is human-gated |
+| Deploy | Vercel + Supabase migrations             | Stage 4 + Stage 5   | Rollback playbook ready; prod follows the git policy |
 
 The commands above are the names in this repo's `package.json`; a scaffolded app adds its own (a build script, an end-to-end suite). Read `package.json` before quoting one (`AGENTS.md` Critical Rule #10). A deploy counts as done when the deployment for the pushed commit reads `READY`, never because the push or the build request was accepted (Critical Rule #16).
 
@@ -580,7 +581,7 @@ The commands above are the names in this repo's `package.json`; a scaffolded app
 
 Before any push to a protected branch:
 
-- [ ] Plan presented and approved before coding (skill-internal in `/sprint-development`).
+- [ ] Plan stated and reported before coding (skill-internal in `/sprint-development`; a project that wants a person to approve it declares that in `agent-project.md`).
 - [ ] Imports use the aliases `tsconfig.json` `paths` declares (Next.js `@/`). No deep relative imports.
 - [ ] Credentials referenced by variable name (values in `.env`), never hardcoded or printed.
 - [ ] Unit tests pass (when applicable; see `/unit-testing`).
@@ -588,7 +589,7 @@ Before any push to a protected branch:
 - [ ] No AI attribution in commits ("Generated with Claude Code", "Co-Authored-By: Claude", any harness-branded trailer are forbidden).
 - [ ] Every agent-written commit ends with the forensic trailers `Worktree:` then `Session:`, copied from the `AGENT IDENTITY:` line (ADR-0004).
 - [ ] Context loaded progressively (not all at once).
-- [ ] Push policy resolved from `git_strategy.policy.direct_push_to_protected` (Critical Rule #4): `confirm` asks first, `allowed` pushes without asking, `forbidden` routes through a PR; a missing block behaves as `confirm`.
+- [ ] Push policy resolved from `git_strategy.policy.direct_push_to_protected` (Critical Rule #4): `evidence` pushes without asking only when `bun run edd gate` passes (on fail: no push, no question, fix and retry), `confirm` asks first, `allowed` pushes without asking and without a gate, `forbidden` routes through a PR; a missing value or block behaves as `evidence`. A PR into a protected branch follows `git_strategy.policy.merge_mode` (`auto` by default, `human-approves`, `manual`).
 
 ### Failure protocol
 
@@ -614,11 +615,11 @@ Consider a ticket `UPEX-XXX` with a handful of acceptance criteria covering a us
 
 5. **Stage 4 — Staging Deploy.** PR is merged to the base branch the strategy names. Vercel deploys, and the deploy is verified by polling the deployment for the merged commit until it reads `READY`. Supabase migrations run (if any). A background subagent watches health and smoke for N minutes. Jira transitions In Review → Ready For QA.
 
-6. **Stage 5 — Production Deploy (gated).** The developer triggers `/sprint-development` Stage 5 explicitly after QA sign-off (from the sister `agentic-qa-boilerplate`) and business approval. Tag, promote, monitor, rollback-ready.
+6. **Stage 5 — Production Deploy (on evidence).** A separate event the project triggers when it releases. The promotion follows the git policy with the pre-deploy checklist and the rollback plan as its evidence; where the sister `agentic-qa-boilerplate` runs, QA's verdict on staging is part of that evidence, and a person is asked only for a release OK the project reserves. Tag, promote, monitor, rollback-ready.
 
 7. **Memory persistence.** Throughout the session, the orchestrator and subagents call `mem_save` on decisions, bug fixes, conventions, and discoveries — tagged with stable topic keys (`pbi/UPEX-XXX/impl-plan`, `pbi/UPEX-XXX/review`, etc.) so the next session can recover them.
 
-Every artefact is durable in Jira (source of truth, synced into the read-only `.context/PBI/` cache on disk) and in engram — never in git history of the PBI folder itself, which is gitignored by design. The AI produces the plan, writes the code, opens the PR, runs the deploy. The engineer reviews and approves at each checkpoint.
+Every artefact is durable in Jira (source of truth, synced into the read-only `.context/PBI/` cache on disk) and in engram — never in git history of the PBI folder itself, which is gitignored by design. The AI produces the plan, writes the code, opens the PR, runs the deploy. The engineer reads the evidence; a person is asked only for the closed list in `.agents/skills/edd/references/human-gates.md`, plus the push ask under `direct_push_to_protected: confirm`.
 
 ### Typical timing
 
@@ -629,7 +630,7 @@ Every artefact is durable in Jira (source of truth, synced into the read-only `.
 | Stage 2 — Impl     | 5–20 min                       | 30–60 min                       |
 | Stage 3 — Review   | 2–5 min                        | 5–15 min                        |
 | Stage 4 — Staging  | < 5 min (Vercel deploy)        | < 5 min                         |
-| Stage 5 — Prod     | Gated; depends on schedule     | Gated                           |
+| Stage 5 — Prod     | Own event; depends on schedule | Own event                       |
 
 These are rough orders of magnitude, not commitments. Exact duration depends on scope, risk, and how many verification loops fire.
 
@@ -728,13 +729,13 @@ These hooks are documented but not implemented. Reopen when there is concrete de
 - **A portable design system (`DESIGN.md`)** — Apache-2.0 Google Labs spec at the project root. Consumed by `/project-bootstrap` and any AI agent reading the repo.
 - **Project variable contract** — `.agents/project.yaml` + `.agents/jira-required.yaml` + auto-generated catalogs, validated by `bun run vars:check` and `bun run jira:check`.
 - **Persistent memory (engram + Jira, synced on demand into a machine-local `.context/PBI/` cache)** — sessions resume from the exact point they ended. No context loss between days or developers.
-- **A per-story dev loop** — Planning → Implementation → Code Review → Staging → (gated) Production. Drives Jira state transitions automatically. Production is always human-gated.
+- **A per-story dev loop** — Planning → Implementation → Code Review → Staging → Production. Drives Jira state transitions automatically. Production follows the git policy, with a rollback plan ready.
 - **A CI / CD pipeline** — Vercel for deploys, GitHub Actions for lint/types/tests on PRs, Supabase migrations on the merge your branching strategy routes to staging.
 - **A pre-flight quality gate** — lint + types + tests + review + deploy. Failures stop the line; the developer decides retry / skip / abort.
 
 ### The core claim
 
-A development practice that ships features faster, documents every decision, remembers everything across sessions, and never deploys to production without a human gate. Built on the premise that AI handles the mechanical work, and the engineer handles the decisions.
+A development practice that ships features faster, documents every decision, remembers everything across sessions, and never deploys to production without passing evidence and a rollback plan. Built on the premise that AI handles the mechanical work, and the engineer handles the decisions.
 
 The rest is execution.
 
