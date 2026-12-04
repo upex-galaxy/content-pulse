@@ -150,8 +150,8 @@ git_strategy:
   meta:
     setup_version: 1
     created: 2026-11-19 # YYYY-MM-DD stamped by Strategy Setup
-    policy_verified: 2026-11-19 # YYYY-MM-DD of the last `bun run git:policy verify`. null = never reconciled against the host
-    policy_source: chosen # verified | accepted | declared. `verified` = host matches the yaml exactly; `accepted` = every divergence is formally listed in policy.accepted_divergences (stamped by `git:policy verify --stamp`); `declared` = never reconciled, or an unaccepted drift is open.
+    policy_verified: 2026-12-04 # YYYY-MM-DD of the last `bun run git:policy verify`. null = never reconciled against the host
+    policy_source: verified # verified | accepted | declared. `verified` = host matches the yaml exactly; `accepted` = every divergence is formally listed in policy.accepted_divergences (stamped by `git:policy verify --stamp`); `declared` = never reconciled, or an unaccepted drift is open.
     # Did anyone actually CHOOSE this strategy, or is it just the shipped default?
     # `strategy:` above is never null, so its value alone cannot answer that. Strategy
     # Setup flips this to `chosen` when the questionnaire actually runs.
