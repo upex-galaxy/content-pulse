@@ -49,7 +49,7 @@ The host must allow the direct push: no PR rule on that branch, or a declared by
 
 ## Flow 2: feature branch and PR
 
-In a public repository GitHub runs `pull_request_target`, the trigger of the `edd/evidence` verifier, only where an Actions event policy allows it. A repository admin allows it for `.github/workflows/evidence.yml` (Settings > Actions > Policies, an active policy that restricts the events of that workflow to `pull_request_target`). `bun run git:policy verify` and the `setup` preflight report whether it may run.
+The `edd/evidence` verifier runs on `pull_request_target` so it judges a PR with the default branch's code, and GitHub runs that trigger in a public repository only where an Actions event policy allows it: `bun run git:policy apply --yes` creates that policy for `.github/workflows/evidence.yml` on a public repository (never on a private one), and `bun run git:policy verify` reports its absence as drift.
 
 ```
 branch -> commits -> agentic run -> attest -> push branch -> gh pr create
@@ -100,7 +100,7 @@ git fetch -> contract from the default branch (refused when the contract does no
 
 | Step | Rule |
 |---|---|
-| required checks | `edd/evidence`, every static check whose `where` includes `ci`, and the tier's pertinent and regression checks, each by its id as a GitHub Actions check run on C; the latest run of each name counts. A run on another commit never counts |
+| required checks | `edd/evidence`, every static check whose `where` includes `ci`, and the tier's pertinent and regression checks, each by its id as a GitHub Actions check run on C; the latest run of each name counts. A run on another commit never counts. A check that names an env other than `local` fails unless a GitHub deployment of C in that env reads `success` (`bun run edd deployment`) |
 | blocked | a refused range, a failed check, a check not green within `--timeout` (30 minutes), a moved head or target, or `verify --merge` exit 1 blocks this candidate. It never asks a person for an approval: fix forward on `<source>`, which makes the next candidate, or run the command again |
 | newer candidate | the same PR: its body is re-rendered for the new C and the wait starts over on C |
 | release notice | first line `Automatic EDD notice: release`; with no notify channel it is a comment on the promotion PR; posted once per merge commit (a marker in the comment) |
