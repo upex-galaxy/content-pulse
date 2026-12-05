@@ -14,7 +14,7 @@ You need [Bun](https://bun.com) installed. Every command runs from the repositor
 | Start | `bun run start` | serves the production build on http://localhost:3000 (run `build` first) |
 | Clean | `bun run clean` | deletes build output, caches and root log files |
 
-Checks before a commit: `bun run test`, `bun run types:check` and `bun run lint:check`. After a production build, `bun run perf:first-load` (with `bun run start` running) prints the First Load JS of each route, which `next build` no longer reports.
+Checks before a commit: `bun run test`, `bun run types:check` and `bun run lint:check`. CI also runs `bun run repo:gates` (the repo-wide doc, instruction, skill and env checks), so run it before opening a pull request. After a production build, `bun run perf:first-load` (with `bun run start` running) prints the First Load JS of each route, which `next build` no longer reports.
 
 Where the code lives, by layer (GUARD, `.context/ADR/ADR-0023-guard-architecture.md`):
 
@@ -418,7 +418,7 @@ There are no slash-command files: a skill is invoked by its own name plus a mode
 packages/
 └── create-agentic-dev/   # Official npm scaffolder (bunx create-agentic-dev …) — own README + tests
 cli/                      # install.ts, update-boilerplate.ts, doctor, agent-compatibility engine, helpers
-scripts/                  # CLI tooling: lint-vars, jira-sync, agent-compatibility, etc.
+scripts/                  # CLI tooling: lint-vars, sync-jira-*, agent-compatibility, etc.
 AGENTS.md                 # AI memory, always-on L0 (binding rules, behaviour, router), loaded by every harness
 CLAUDE.md                 # One-line shim (`@AGENTS.md`) so Claude Code reaches it. Generated, never holds prose
 .env.schema               # Env schema, project-owned: the project's own variables (varlock)
