@@ -1,4 +1,4 @@
-import type { ActionsWorkflowPermissions, GitStrategy, RefPlan, Rule, YamlEdit } from '../git-policy.ts';
+import type { ActionsWorkflowPermissions, GitStrategy, PullRequestTargetVerdict, RefPlan, Rule, YamlEdit } from '../git-policy.ts';
 
 import process from 'node:process';
 
@@ -32,6 +32,7 @@ import {
   prChecksUnread,
   prHeadCheckRuns,
   protectedBranches,
+  pullRequestTargetFix,
   pullRequestTargetVerdict,
   readActionsPolicies,
   refLoosening,
@@ -162,7 +163,7 @@ export interface Choice { value: string, label: string, day: string, rec?: boole
 
 export interface SetupQuestion { id: 'preset' | 'strategy' | 'push' | 'merge', title: string, choices: Choice[], default: string, collaborators?: number | null, note?: string }
 
-export interface SetupAnswers { strategy: string, push: string, merge: string, featureMerge?: string, preset?: string }
+export interface SetupAnswers { strategy: string, push: string, merge: string, featureMerge?: string, preset?: string, integration?: string }
 
 export const FEATURE_MERGES = ['merge-commit', 'squash', 'rebase-merge'];
 
@@ -178,6 +179,7 @@ export interface SetupFlags {
   codeowner?: string
   featureMerge?: string
   preset?: string
+  integration?: string
   planOnly: boolean
   writePolicy: boolean
   questionsJson?: boolean
@@ -295,6 +297,8 @@ function flowValue(v: unknown): string {
   return v === null ? 'null' : String(v);
 }
 
+export const CONTINUOUS_DEPLOYMENT_WARNING = 'Continuous promotes on a deployment: the starter check promote-regression runs against staging, so edd promote stays blocked until the candidate has a successful GitHub deployment in staging (or in the GitHub environment evidence.github_environments maps staging to). Vercel names its GitHub environments Preview and Production: map them in .agents/project.yaml with evidence.github_environments: { staging: Preview, production: Production }.';
+
 export interface PresetStarter { edits: YamlEdit[], items: string[], note: string | null }
 
 export function starterPromote(doc: unknown): PresetStarter {
@@ -347,7 +351,7 @@ function contractProblem(text: string, deps: SetupDeps): string | null {
 
 export function parseSetupFlags(argv: string[]): SetupFlags | { error: string } {
   const flags: SetupFlags = { planOnly: false, writePolicy: false };
-  const valued = { '--strategy': 'strategy', '--push': 'push', '--merge': 'merge', '--codeowner': 'codeowner', '--feature-merge': 'featureMerge', '--preset': 'preset' } as const;
+  const valued = { '--strategy': 'strategy', '--push': 'push', '--merge': 'merge', '--codeowner': 'codeowner', '--feature-merge': 'featureMerge', '--preset': 'preset', '--integration': 'integration' } as const;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? '';
     if (arg === '--plan-only') { flags.planOnly = true; }
@@ -373,6 +377,9 @@ export function parseSetupFlags(argv: string[]): SetupFlags | { error: string } 
   if (flags.featureMerge !== undefined && !FEATURE_MERGES.includes(flags.featureMerge)) {
     return { error: `--feature-merge must be one of ${FEATURE_MERGES.join(', ')}` };
   }
+  if (flags.integration !== undefined && !isBranchName(flags.integration)) {
+    return { error: `--integration ${flags.integration} is not a branch name git accepts` };
+  }
   if (flags.codeowner !== undefined && normalizeOwner(flags.codeowner) === null) {
     return { error: '--codeowner must be a GitHub login, @org/team or an email' };
   }
@@ -384,6 +391,27 @@ export function parseSetupFlags(argv: string[]): SetupFlags | { error: string } 
   return flags;
 }
 
+function isBranchName(name: string): boolean {
+  return name !== 'HEAD' && /^[\w./-]+$/.test(name)
+    && !/^[-/.]|[/.]$|\.\.|\/\/|\/\.|\.lock$|\.lock\//.test(name);
+}
+
+const NO_INTEGRATION = new Set(['solo-main', 'github-flow', 'trunk-based']);
+
+export function integrationProblem(gs: GitStrategy, a: SetupAnswers): string | null {
+  if (a.integration === undefined) { return null; }
+  if (NO_INTEGRATION.has(a.strategy)) { return `--integration: strategy ${a.strategy} has no integration branch; choose a strategy that has one, or drop --integration.`; }
+  const production = withAnswers(gs, { ...a, integration: undefined }).branches.production;
+  if (a.integration === production) { return `--integration ${a.integration} is the production branch; name a different branch.`; }
+  const old = gs.branches?.integration ?? null;
+  const map = (gs as GitStrategy & { branch_policy?: unknown }).branch_policy;
+  if (old !== null && old !== a.integration && map !== null && typeof map === 'object') {
+    const named = Object.entries(map as Record<string, unknown>).some(([b, entry]) => b === old || (entry as { feeds?: unknown } | null)?.feeds === old);
+    if (named) { return `--integration ${a.integration}: git_strategy.branch_policy still names ${old}; rename it to ${a.integration} there (keys and feeds), then re-run.`; }
+  }
+  return null;
+}
+
 export function normalizeOwner(raw: string): string | null {
   const v = raw.trim();
   if (/^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(v)) { return v; }
@@ -392,7 +420,7 @@ export function normalizeOwner(raw: string): string | null {
 }
 
 export function withAnswers(gs: GitStrategy, a: SetupAnswers): GitStrategy {
-  const integration = gs.branches?.integration ?? INTEGRATION_DEFAULT[a.strategy] ?? null;
+  const integration = a.integration ?? gs.branches?.integration ?? INTEGRATION_DEFAULT[a.strategy] ?? null;
   const ephemeral = gs.branches?.ephemeral_pattern ?? LOCAL_EPHEMERAL.get(a.strategy) ?? null;
   const reviews = gs.policy?.require_pr_reviews ?? null;
   const declaredProd = gs.branches?.production ?? null;
@@ -428,17 +456,33 @@ function sameList(a: unknown, b: string[]): boolean {
   return Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
+const SHIPPED_NOTES = [
+  'DEFAULT, not a decision',
+  'The template ships `evidence`: meta.strategy_source is `inherited`',
+  'Ships `confirm` because meta.strategy_source is `inherited`',
+];
+const SHIPPED_NOTE = new RegExp(SHIPPED_NOTES.map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+
+function refreshShippedNote(comment: string): string {
+  if (!SHIPPED_NOTE.test(comment)) { return comment; }
+  const choices = /One of: [^.]*/.exec(comment)?.[0] ?? /^\s*#\s?([^.]*\|[^.]*)/.exec(comment)?.[1];
+  return choices ? ` # ${choices.trim()}` : '';
+}
+
 export function setupEdits(gs: GitStrategy, a: SetupAnswers): YamlEdit[] {
   const next = withAnswers(gs, a);
   const edits: YamlEdit[] = [];
   const at = (path: string[], value: string): void => { edits.push({ path: ['git_strategy', ...path], value }); };
-  if (gs.strategy !== next.strategy) { at(['strategy'], next.strategy); }
+  const becomesChosen = gs.meta?.strategy_source !== 'chosen';
+  if (gs.strategy !== next.strategy || becomesChosen) { edits.push({ path: ['git_strategy', 'strategy'], value: next.strategy, refreshComment: refreshShippedNote }); }
   if ((gs.branches?.production ?? null) !== next.branches.production) { at(['branches', 'production'], String(next.branches.production)); }
   if (gs.decisions && typeof gs.decisions === 'object' && gs.decisions.feature_merge !== next.decisions.feature_merge) { at(['decisions', 'feature_merge'], next.decisions.feature_merge); }
   if ((gs.branches?.integration ?? null) !== next.branches.integration) { at(['branches', 'integration'], String(next.branches.integration)); }
   if ((gs.branches?.ephemeral_pattern ?? null) !== next.branches.ephemeral_pattern) { at(['branches', 'ephemeral_pattern'], JSON.stringify(next.branches.ephemeral_pattern)); }
   if (!sameList(gs.protected, next.protected)) { at(['protected'], `[${next.protected.join(', ')}]`); }
-  if (gs.policy?.direct_push_to_protected !== a.push) { at(['policy', 'direct_push_to_protected'], a.push); }
+  if (gs.policy?.direct_push_to_protected !== a.push || (becomesChosen && typeof gs.policy?.direct_push_to_protected === 'string')) {
+    edits.push({ path: ['git_strategy', 'policy', 'direct_push_to_protected'], value: a.push, refreshComment: refreshShippedNote });
+  }
   if (gs.policy?.merge_mode !== a.merge) { at(['policy', 'merge_mode'], a.merge); }
   if ((gs.policy?.require_pr_reviews ?? null) !== next.policy.require_pr_reviews) { at(['policy', 'require_pr_reviews'], String(next.policy.require_pr_reviews)); }
   if (gs.meta?.strategy_source !== 'chosen') { at(['meta', 'strategy_source'], 'chosen'); }
@@ -484,7 +528,7 @@ export interface HostState {
   scopes: string[] | null
   checkRuns: unknown | null
   prCheckRuns?: unknown | null
-  pullRequestTarget?: { allowed: boolean | null, reason: string } | null
+  pullRequestTarget?: { allowed: boolean | null, reason: string, kind?: PullRequestTargetVerdict['kind'] } | null
   actions: ActionsWorkflowPermissions | null
   orgActionsReadable: boolean | null
   rulesetId: number | null
@@ -537,7 +581,9 @@ export function assessPreflight(gs: GitStrategy, contexts: string[], host: HostS
       blockers.push(missing.prUnread ? prChecksUnread(protectedBranches(gs)) : firstPullRequestNeeded(protectedBranches(gs)));
     }
     if (host.pullRequestTarget?.allowed === false) {
-      blockers.push(`${EDD_CHECK} would never report: ${host.pullRequestTarget.reason}; a repository admin allows it in Settings > Actions > Policies (an active policy for .github/workflows/evidence.yml that restricts events to pull_request_target)`);
+      blockers.push(host.pullRequestTarget.kind === undefined || host.pullRequestTarget.kind === 'missing'
+        ? `${EDD_CHECK} would never report: ${host.pullRequestTarget.reason}; bun run git:policy apply --yes creates the Actions policy that allows it (an active policy for .github/workflows/evidence.yml that restricts events to pull_request_target)`
+        : `${EDD_CHECK} would never report: ${host.pullRequestTarget.reason}; ${pullRequestTargetFix(host.pullRequestTarget as PullRequestTargetVerdict)}`);
     }
     if (host.repo.owner?.type === 'User' && directPushOpen(gs.policy?.direct_push_to_protected ?? 'evidence')) {
       blockers.push('a user-owned repository has no ruleset bypass list, so a required check on a branch that takes direct pushes would refuse every direct push; move the repository to an organization, or choose forbidden or manual');
@@ -840,7 +886,13 @@ export async function runSetup(deps: SetupDeps, flags: SetupFlags): Promise<numb
     merge: shaped ? shaped.merge : await answer(deps, questions[2], flags.merge),
     ...(flags.featureMerge ? { featureMerge: flags.featureMerge } : {}),
     ...(preset ? { preset } : {}),
+    ...(flags.integration ? { integration: flags.integration } : {}),
   };
+  const badIntegration = integrationProblem(gs, answers);
+  if (badIntegration !== null) {
+    p(badIntegration);
+    return 1;
+  }
   if (preset && presetShape(gs, strategy).length === 1) {
     if (!deps.gateReady) {
       p('Continuous on one branch pushes on evidence, which needs the evidence gate (scripts/edd.ts and the edd package.json script); this repository does not have it.');
@@ -874,6 +926,7 @@ export async function runSetup(deps: SetupDeps, flags: SetupFlags): Promise<numb
   p(`Answers: strategy ${answers.strategy}, push ${answers.push}, merge ${answers.merge}${answers.preset ? `, preset ${answers.preset}` : ''}`);
   const starter = answers.preset && presetChain(next).length > 1 ? starterPromote(doc) : null;
   if (starter?.note) { p(starter.note); }
+  if (answers.preset === 'continuous' && starter) { p(CONTINUOUS_DEPLOYMENT_WARNING); }
   const edits = [...setupEdits(gs, answers), ...(starter?.edits ?? [])];
   let nextText = text;
   let current = true;

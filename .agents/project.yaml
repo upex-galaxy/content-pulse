@@ -284,6 +284,7 @@ updater:
 
 evidence:
   include: [sprint-development]
+  github_environments: { staging: Preview }
   static:
     - { id: lint, cmd: bun run lint:check, where: [pre-push, ci] }
     - { id: types, cmd: bun run types:check, where: [pre-push, ci] }
@@ -313,7 +314,7 @@ evidence:
       tool: bun
       envs: [local]
       min_depth: standard
-      cmd: bun test --pass-with-no-tests ./scripts ./cli --reporter=junit --reporter-outfile={out}/junit.xml
+      cmd: bun test --pass-with-no-tests cli/ scripts/ src/ --reporter=junit --reporter-outfile={out}/junit.xml && bun test --pass-with-no-tests --cwd .agents/skills/acli/scripts --reporter=junit --reporter-outfile={out}/junit-acli.xml
       paths:
         [
           '.github/workflows/**',

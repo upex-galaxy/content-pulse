@@ -230,17 +230,51 @@ interface SettingsFile extends ParsedPackageJson {
  */
 const PRINT_WIDTH = 100;
 
+const width = (s: string): number => s.replace(/\t/g, '  ').length;
+
+const jsonScalar = (value: unknown): string => typeof value === 'number' ? prettierNumber(value) : JSON.stringify(value);
+
+function prettierNumber(value: number): string {
+  const [mantissa, exponent] = String(value).split('e');
+  return exponent === undefined ? mantissa! : `${mantissa}e${exponent.startsWith('+') ? exponent.slice(1) : exponent}`;
+}
+
+const isListOfLists = (value: unknown[]): boolean => value.length > 1 && value.every(v => Array.isArray(v) && v.length > 1);
+
+function flatJson(value: unknown): string | null {
+  if (Array.isArray(value)) {
+    if (isListOfLists(value)) { return null; }
+    const items = value.map(flatJson);
+    return items.includes(null) ? null : `[${items.join(', ')}]`;
+  }
+  if (value !== null && typeof value === 'object') { return Object.keys(value).length === 0 ? '{}' : null; }
+  return jsonScalar(value);
+}
+
 function jsonLayout(value: unknown, unit: string, level: number, used: number): string {
   const pad = unit.repeat(level + 1);
   if (Array.isArray(value)) {
     if (value.length === 0) { return '[]'; }
-    if (value.every(v => v === null || typeof v !== 'object')) {
-      const inline = `[${value.map(v => JSON.stringify(v)).join(', ')}]`;
-      if (used + inline.length <= PRINT_WIDTH) { return inline; }
+    const inline = flatJson(value);
+    if (inline !== null && used + width(inline) <= PRINT_WIDTH) { return inline; }
+    if (value.length > 1 && value.every(v => typeof v === 'number')) {
+      const rows: string[] = [];
+      let row = '';
+      value.forEach((v, i) => {
+        const n = jsonScalar(v);
+        const comma = i < value.length - 1 ? ',' : '';
+        if (row === '') { row = `${pad}${n}`; }
+        else if (width(`${row}, ${n}${comma}`) <= PRINT_WIDTH) { row = `${row}, ${n}`; }
+        else {
+          rows.push(`${row},`);
+          row = `${pad}${n}`;
+        }
+      });
+      return `[\n${[...rows, row].join('\n')}\n${unit.repeat(level)}]`;
     }
     const items = value.map((v, i) => {
       const comma = i < value.length - 1 ? ',' : '';
-      return `${pad}${jsonLayout(v, unit, level + 1, pad.length + comma.length)}${comma}`;
+      return `${pad}${jsonLayout(v, unit, level + 1, width(pad) + comma.length)}${comma}`;
     });
     return `[\n${items.join('\n')}\n${unit.repeat(level)}]`;
   }
@@ -250,16 +284,16 @@ function jsonLayout(value: unknown, unit: string, level: number, used: number): 
     const items = entries.map(([k, v], i) => {
       const key = `${pad}${JSON.stringify(k)}: `;
       const comma = i < entries.length - 1 ? ',' : '';
-      return `${key}${jsonLayout(v, unit, level + 1, key.length + comma.length)}${comma}`;
+      return `${key}${jsonLayout(v, unit, level + 1, width(key) + comma.length)}${comma}`;
     });
     return `{\n${items.join('\n')}\n${unit.repeat(level)}}`;
   }
-  return JSON.stringify(value);
+  return jsonScalar(value);
 }
 
 function stringifySettings(file: SettingsFile): string {
-  if (file.indent <= 0) { return stringifyPackageJson(file); }
-  let out = jsonLayout(file.data, ' '.repeat(file.indent), 0, 0);
+  if (file.indent === 0) { return stringifyPackageJson(file); }
+  let out = jsonLayout(file.data, file.indent === -1 ? '\t' : ' '.repeat(file.indent), 0, 0);
   if (file.hasTrailingNewline) { out += '\n'; }
   if (file.usesCrlf) { out = out.replace(/\n/g, '\r\n'); }
   return out;
