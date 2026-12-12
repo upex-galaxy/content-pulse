@@ -287,8 +287,8 @@ evidence:
   github_environments: { staging: Preview }
   static:
     - { id: lint, cmd: bun run lint:check, where: [pre-push, ci] }
-    - { id: types, cmd: bun run types:check, where: [pre-push, ci] }
-    - { id: unit, cmd: bun run test, where: [pre-push, ci] }
+    - { id: types, cmd: bun run types:check, where: [ci] }
+    - { id: unit, cmd: bun run test, where: [ci] }
     - { id: repo-gates, cmd: bun run repo:gates, where: [ci] }
   agentic:
     - id: app-screens
