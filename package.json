@@ -68,8 +68,9 @@
     "edd": "bun scripts/edd.ts",
     "github:project:bootstrap": "bun scripts/github-project-bootstrap.ts",
     "github:releases:sync": "bun scripts/github-releases.ts",
-    "repo:gates": "bun scripts/tooling-check.ts gates && bun run vars:check && bun run vars:env:check && bun run vars:schema:check && bun run skills:check && bun run skills:registry:check && bun run docs:check && bun run shared:check && bun run instructions:check && bun run agents:compat:check && bun run agents:schema:check && bun run guard:manifest:check && bun run guard:example:check && bun run skills:test",
-    "skills:test": "bun test --pass-with-no-tests ./.agents/skills"
+    "repo:gates": "bun scripts/tooling-check.ts gates && bun run vars:check && bun run vars:env:check && bun run vars:schema:check && bun run skills:check && bun run skills:registry:check && bun run docs:check && bun run shared:check && bun run edd:workflows:check && bun run instructions:check && bun run agents:compat:check && bun run agents:schema:check && bun run guard:manifest:check && bun run guard:example:check && bun run skills:test",
+    "skills:test": "bun test --pass-with-no-tests ./.agents/skills",
+    "edd:workflows:check": "bun scripts/edd-workflow-versions.ts"
   },
   "dependencies": {
     "@clack/prompts": "^1.8.1",
